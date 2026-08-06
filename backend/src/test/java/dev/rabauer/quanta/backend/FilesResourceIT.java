@@ -118,6 +118,42 @@ class FilesResourceIT {
     }
 
     @Test
+    void searchFiles_appliesExtensionFilter() {
+        persist(
+                new FileMetadata("/docs/report.pdf", 0L, "Quarterly report", "finance", ""),
+                new FileMetadata("/docs/report.txt", 0L, "Quarterly report", "finance", "")
+        );
+        when(embeddingService.getSimilarFiles("report")).thenReturn(List.of("/docs/report.pdf", "/docs/report.txt"));
+
+        given()
+                .queryParam("prompt", "report")
+                .queryParam("extension", "pdf")
+                .when().get("/searchFiles")
+                .then()
+                .statusCode(200)
+                .body("$.size()", is(1))
+                .body("[0].path", is("/docs/report.pdf"));
+    }
+
+    @Test
+    void searchFiles_appliesModifiedAfterFilter() {
+        persist(
+                new FileMetadata("/docs/old.txt", 1000L, "Old notes", "work", ""),
+                new FileMetadata("/docs/new.txt", 9000L, "New notes", "work", "")
+        );
+        when(embeddingService.getSimilarFiles("notes")).thenReturn(List.of("/docs/old.txt", "/docs/new.txt"));
+
+        given()
+                .queryParam("prompt", "notes")
+                .queryParam("modifiedAfter", 5000L)
+                .when().get("/searchFiles")
+                .then()
+                .statusCode(200)
+                .body("$.size()", is(1))
+                .body("[0].path", is("/docs/new.txt"));
+    }
+
+    @Test
     void searchByTag_matchesExactTags_caseInsensitively() {
         persist(
                 new FileMetadata("/docs/invoice.pdf", 0L, "Invoice Q1", "Finance, Billing", ""),
