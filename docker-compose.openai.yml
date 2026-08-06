@@ -1,5 +1,10 @@
 services:
   backend:
+    build:
+      context: ./backend/
+      dockerfile: Dockerfile.with-build
+      args:
+        QUARKUS_PROFILE: openai
     environment:
       - QUARKUS_PROFILE=openai
       - QUARKUS_LANGCHAIN4J_CHAT_MODEL_PROVIDER=openai

@@ -11,9 +11,11 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 COPY src ./src
 
+ARG QUARKUS_PROFILE=ollama
+
 # Package the application (skip tests for faster builds)
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn clean package -DskipTests
+    mvn clean package -DskipTests -Dquarkus.profile=${QUARKUS_PROFILE}
 
 # Stage 2: Run the application
 FROM eclipse-temurin:25_36-jre-alpine
