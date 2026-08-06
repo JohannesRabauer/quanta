@@ -201,6 +201,37 @@ The `db/` folder includes a Dockerfile and initialization SQL; `docker compose u
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
 
+## 🔍 Search & retrieval quality
+
+`GET /searchFiles` combines two retrieval signals instead of relying on vector similarity alone:
+
+- **Vector search** — semantic similarity from the embedding model against `PgVectorEmbeddingStore`.
+- **Keyword search** — Postgres full-text search (`to_tsvector`/`ts_rank`) over each file's summary, tags, and path.
+
+Both ranked lists are merged with Reciprocal Rank Fusion, so a file that ranks highly on either signal
+still surfaces, and files that rank well on both are boosted above single-signal matches.
+
+Query parameters on `/searchFiles`:
+
+| Param | Type | Description |
+|---|---|---|
+| `prompt` | string (required) | The search query |
+| `extension` | string | Restrict results to a file extension (e.g. `pdf`, `.pdf`) |
+| `modifiedAfter` | epoch millis | Only include files modified at or after this time |
+| `modifiedBefore` | epoch millis | Only include files modified at or before this time |
+| `tag` | string | Restrict results to files carrying this tag |
+| `topK` | int | Override the number of candidates considered before fusion (defaults to `quanta.search.default-top-k`) |
+
+Retrieval defaults are configurable in `application.properties`:
+
+```properties
+quanta.search.default-top-k=10
+quanta.search.min-score=0.0
+```
+
+The frontend search page exposes a filter bar (file type, modified-date range) alongside the search box,
+so these constraints can be applied without crafting the query URL by hand.
+
 ## 🚨 Troubleshooting
 
 - Backend fails to start: check `backend/target/*` for logs, and run `./mvnw -X` to get verbose Maven output.
