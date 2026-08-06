@@ -48,6 +48,17 @@ public class EmbeddingService {
         );
     }
 
+    /**
+     * Removes the embedding(s) associated with the given vector UUIDs, e.g. when the
+     * underlying file has been deleted from disk.
+     */
+    public void removeEmbeddings(Collection<String> vectorUUIDs) {
+        if (vectorUUIDs == null || vectorUUIDs.isEmpty()) {
+            return;
+        }
+        embeddingStore.removeAll(vectorUUIDs);
+    }
+
     public List<String> getSimilarFiles(String prompt) {
         Embedding embedding = embeddingModel.embed(prompt).content();
         EmbeddingSearchResult<TextSegment> result = embeddingStore.search(

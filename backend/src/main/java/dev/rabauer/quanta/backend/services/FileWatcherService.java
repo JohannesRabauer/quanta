@@ -13,6 +13,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static dev.rabauer.quanta.backend.storage.FileMetadata.toAbsoluteFileString;
@@ -45,11 +48,43 @@ public class FileWatcherService {
 
         LOG.infof("Starting file scan in path: %s", root);
 
+        Set<String> existingPaths = new HashSet<>();
         try (Stream<Path> paths = Files.walk(root)) {
-            paths.filter(Files::isRegularFile).forEach(this::processFile);
+            paths.filter(Files::isRegularFile).forEach(path -> {
+                existingPaths.add(toAbsoluteFileString(path));
+                processFile(path);
+            });
         } catch (IOException e) {
             LOG.error("Error while scanning files", e);
+            return;
         }
+
+        purgeDeletedFiles(existingPaths);
+    }
+
+    /**
+     * Detects {@link FileMetadata} rows whose backing file no longer exists on disk
+     * (i.e. it was deleted since the last scan) and removes their metadata and embedding.
+     */
+    void purgeDeletedFiles(Set<String> existingPaths) {
+        for (FileMetadata metadata : fileMetadataRepository.listAll()) {
+            String path = metadata.getPath();
+            if (!existingPaths.contains(path) && !Files.exists(Path.of(path))) {
+                removeDeletedFile(metadata);
+            }
+        }
+    }
+
+    /**
+     * Purges the metadata row and embedding for a file that has been deleted from disk.
+     */
+    @Transactional
+    public void removeDeletedFile(FileMetadata metadata) {
+        LOG.infof("File deleted: %s — purging metadata and embedding", metadata.getPath());
+        if (metadata.getVectorUUID() != null) {
+            embeddingService.removeEmbeddings(List.of(metadata.getVectorUUID()));
+        }
+        fileMetadataRepository.deleteById(metadata.getPath());
     }
 
     public void processFile(Path filePath) {
