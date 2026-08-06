@@ -10,6 +10,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import io.quarkiverse.langchain4j.pgvector.PgVectorEmbeddingStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.nio.file.Path;
 import java.util.*;
@@ -24,6 +25,9 @@ public class EmbeddingService {
 
     @Inject
     PgVectorEmbeddingStore embeddingStore;
+
+    @ConfigProperty(name = "quanta.chat.retrieval.top-k", defaultValue = "8")
+    int topK = 8;
 
     public void embedFileWithContent(String uuid, Path file, String content, String summary) {
         if (content == null || content.isBlank()) {
@@ -54,7 +58,7 @@ public class EmbeddingService {
                 EmbeddingSearchRequest
                         .builder()
                         .queryEmbedding(embedding)
-                        .maxResults(10)
+                        .maxResults(topK)
                         .build()
         );
         SequencedSet<String> seen = new LinkedHashSet<>();

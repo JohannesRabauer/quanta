@@ -57,3 +57,20 @@ User → /chat page → POST /chat → ChatResource
                                      ↓
                               { answer, sources[] }
 ```
+
+## Addendum: Chat/RAG Improvements
+
+Following the initial release, the chat experience was extended with a few follow-up
+improvements based on early usage feedback:
+
+- **Streaming responses.** `POST /chat/stream` streams the assistant's answer token-by-token
+  over Server-Sent Events instead of waiting for the full completion, so users see the answer
+  appear incrementally. The non-streaming `POST /chat` endpoint remains available.
+- **Inspectable sources.** Each citation can now be expanded to show a short snippet of the
+  summary that grounded the answer, instead of just the file name and path.
+- **Conversation persistence.** Conversations are now saved to the browser's local storage and
+  can be reloaded or deleted from a "History" panel. This supersedes the original non-goal of
+  persistent chat history, based on user demand for it.
+- **Configurable retrieval and context window.** The number of retrieved chunks (`quanta.chat.retrieval.top-k`)
+  and the maximum number of prior messages forwarded to the LLM (`quanta.chat.history.max-messages`)
+  are now configurable via `application.properties` instead of being fixed constants.
