@@ -10,6 +10,7 @@ export interface FileMetadata {
 export interface ChatSource {
   name: string;
   path: string;
+  snippet?: string;
 }
 
 export interface ChatMessage {
@@ -21,4 +22,11 @@ export interface ChatMessage {
 export interface ChatApiResponse {
   answer: string;
   sources: ChatSource[];
+}
+
+export interface SavedConversation {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  updatedAt: number;
 }

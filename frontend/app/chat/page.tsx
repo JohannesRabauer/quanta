@@ -1,25 +1,57 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useChat } from "@/app/hooks/useChat";
 import ChatBubble from "@/app/components/ChatBubble";
+import ConversationHistoryPanel from "@/app/components/ConversationHistoryPanel";
+import { listConversations, deleteConversation } from "@/app/lib/conversations";
+import { SavedConversation } from "@/app/types";
 
 export default function ChatPage() {
-  const { messages, input, setInput, loading, error, handleSend, handleClearError } = useChat();
+  const {
+    messages,
+    input,
+    setInput,
+    loading,
+    error,
+    conversationId,
+    handleSend,
+    handleClearError,
+    startNewConversation,
+    openConversation,
+  } = useChat();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [savedConversations, setSavedConversations] = useState<SavedConversation[]>([]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
+
+  useEffect(() => {
+    if (historyOpen) {
+      setSavedConversations(listConversations());
+    }
+  }, [historyOpen, messages]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void handleSend();
     }
+  };
+
+  const handleSelectConversation = (id: string) => {
+    openConversation(id);
+    setHistoryOpen(false);
+  };
+
+  const handleDeleteConversation = (id: string) => {
+    deleteConversation(id);
+    setSavedConversations(listConversations());
   };
 
   return (
@@ -77,7 +109,29 @@ export default function ChatPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.3 }}
+              className="flex items-center gap-4 relative"
             >
+              <button
+                onClick={startNewConversation}
+                className="text-sm text-gray-400 hover:text-cyan-400 transition-colors"
+              >
+                New chat
+              </button>
+              <button
+                onClick={() => setHistoryOpen((open) => !open)}
+                className="text-sm text-gray-400 hover:text-cyan-400 transition-colors"
+              >
+                History
+              </button>
+              {historyOpen && (
+                <ConversationHistoryPanel
+                  conversations={savedConversations}
+                  activeConversationId={conversationId}
+                  onSelect={handleSelectConversation}
+                  onDelete={handleDeleteConversation}
+                  onClose={() => setHistoryOpen(false)}
+                />
+              )}
               <Link
                 href="/"
                 className="flex items-center gap-2 text-sm text-gray-400 hover:text-cyan-400 transition-colors"
