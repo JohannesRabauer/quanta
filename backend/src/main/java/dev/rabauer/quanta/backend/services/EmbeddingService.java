@@ -56,6 +56,17 @@ public class EmbeddingService {
     }
 
     /**
+     * Removes the embedding(s) associated with the given vector UUIDs, e.g. when the
+     * underlying file has been deleted from disk.
+     */
+    public void removeEmbeddings(Collection<String> vectorUUIDs) {
+        if (vectorUUIDs == null || vectorUUIDs.isEmpty()) {
+            return;
+        }
+        embeddingStore.removeAll(vectorUUIDs);
+    }
+
+    /**
      * Runs a vector similarity search using the configured default top-k and minimum score.
      * Kept for backward compatibility with callers that don't need per-request overrides.
      */

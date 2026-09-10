@@ -55,6 +55,7 @@ flowchart TD
     subgraph Watcher [Folder Watcher]
         FW[Monitor target folder for files]
         Hash[Compute file hash]
+        Diff[Diff scanned paths vs stored metadata]
     end
 
     subgraph DB [PostgreSQL + pgvector]
@@ -72,7 +73,16 @@ flowchart TD
     Meta <-- Store hash + metadata --- Vectors
 
     Meta -->|Hash exists & unchanged| Skip[Skip processing]
+
+    FW --> Diff
+    Diff -->|Row's file missing on disk| Purge[Purge metadata row + embedding]
+    Purge --> Meta
+    Purge --> Vectors
 ```
+
+Every scheduled scan also detects **tombstoned files**: any `file_metadata` row whose
+path no longer exists on disk is purged, along with its embedding in pgvector, so
+search/chat results never reference stale, deleted files.
 
 ## 🚀 Quick start
 
