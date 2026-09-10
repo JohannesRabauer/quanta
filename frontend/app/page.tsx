@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useFileSearch } from "@/app/hooks/useFileSearch";
 import SearchBar from "@/app/components/SearchBar";
+import FilterBar from "@/app/components/FilterBar";
 import ResultCard from "@/app/components/ResultCard";
 import MetadataPanel from "@/app/components/MetadataPanel";
 import LoadingState from "@/app/components/LoadingState";
@@ -21,7 +22,10 @@ function SearchContent() {
     editingPath,
     newTags,
     setNewTags,
+    filters,
+    setFilters,
     handleSearch,
+    handleApplyFilters,
     handleTagClick,
     handleUpdateTags,
     handleStartEditing,
@@ -130,6 +134,12 @@ function SearchContent() {
               onQueryChange={setQuery}
               onSearch={handleSearch}
               loading={loading}
+            />
+            <FilterBar
+              filters={filters}
+              onChange={setFilters}
+              onApply={handleApplyFilters}
+              disabled={loading || !query.trim()}
             />
           </motion.div>
           <p className="mt-3 text-sm text-gray-500">

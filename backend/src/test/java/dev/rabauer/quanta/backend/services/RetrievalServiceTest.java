@@ -11,6 +11,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class RetrievalServiceTest {
@@ -27,6 +29,10 @@ class RetrievalServiceTest {
         retrievalService = new RetrievalService();
         setField(retrievalService, "fileMetadataRepository", fileMetadataRepository);
         setField(retrievalService, "embeddingService", embeddingService);
+        setField(retrievalService, "defaultTopK", 10);
+
+        // Unless a test stubs it explicitly, keyword search finds nothing so vector ranking wins.
+        when(fileMetadataRepository.searchByKeyword(anyString(), anyInt())).thenReturn(List.of());
     }
 
     private void setField(Object target, String fieldName, Object value) throws Exception {
@@ -100,5 +106,82 @@ class RetrievalServiceTest {
         List<FileMetadataDto> result = retrievalService.findFilesByTag("nonexistent");
 
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void findFiles_includesKeywordOnlyMatch_notReturnedByVectorSearch() {
+        FileMetadata metaVector = fileMetadata("/docs/vector-only.txt", "Vector summary", "misc", "");
+        FileMetadata metaKeyword = fileMetadata("/docs/keyword-only.txt", "Keyword summary", "misc", "");
+        when(embeddingService.getSimilarFiles("hybrid")).thenReturn(List.of("/docs/vector-only.txt"));
+        when(fileMetadataRepository.searchByKeyword("hybrid", 10)).thenReturn(List.of("/docs/keyword-only.txt"));
+        when(fileMetadataRepository.findByIdOptional("/docs/vector-only.txt")).thenReturn(Optional.of(metaVector));
+        when(fileMetadataRepository.findByIdOptional("/docs/keyword-only.txt")).thenReturn(Optional.of(metaKeyword));
+
+        List<FileMetadataDto> result = retrievalService.findFiles("hybrid", SearchFilters.none(), null);
+
+        assertEquals(2, result.size());
+        assertTrue(result.stream().anyMatch(dto -> dto.path().equals("/docs/vector-only.txt")));
+        assertTrue(result.stream().anyMatch(dto -> dto.path().equals("/docs/keyword-only.txt")));
+    }
+
+    @Test
+    void findFiles_ranksMatchAppearingInBothSignals_aboveSingleSignalMatches() {
+        FileMetadata metaBoth = fileMetadata("/docs/both.txt", "Both summary", "misc", "");
+        FileMetadata metaVectorOnly = fileMetadata("/docs/vector-only.txt", "Vector summary", "misc", "");
+        when(embeddingService.getSimilarFiles("hybrid")).thenReturn(List.of("/docs/vector-only.txt", "/docs/both.txt"));
+        when(fileMetadataRepository.searchByKeyword("hybrid", 10)).thenReturn(List.of("/docs/both.txt"));
+        when(fileMetadataRepository.findByIdOptional("/docs/both.txt")).thenReturn(Optional.of(metaBoth));
+        when(fileMetadataRepository.findByIdOptional("/docs/vector-only.txt")).thenReturn(Optional.of(metaVectorOnly));
+
+        List<FileMetadataDto> result = retrievalService.findFiles("hybrid", SearchFilters.none(), null);
+
+        assertEquals(2, result.size());
+        assertEquals("/docs/both.txt", result.get(0).path());
+        assertEquals("/docs/vector-only.txt", result.get(1).path());
+    }
+
+    @Test
+    void findFiles_appliesExtensionFilter() {
+        FileMetadata pdf = fileMetadata("/docs/report.pdf", "Report", "finance", "");
+        FileMetadata txt = fileMetadata("/docs/notes.txt", "Notes", "work", "");
+        when(embeddingService.getSimilarFiles("docs")).thenReturn(List.of("/docs/report.pdf", "/docs/notes.txt"));
+        when(fileMetadataRepository.findByIdOptional("/docs/report.pdf")).thenReturn(Optional.of(pdf));
+        when(fileMetadataRepository.findByIdOptional("/docs/notes.txt")).thenReturn(Optional.of(txt));
+
+        List<FileMetadataDto> result = retrievalService.findFiles(
+                "docs", new SearchFilters("pdf", null, null, null), null);
+
+        assertEquals(1, result.size());
+        assertEquals("/docs/report.pdf", result.get(0).path());
+    }
+
+    @Test
+    void findFiles_appliesModifiedDateRangeFilter() {
+        FileMetadata old = new FileMetadata("/docs/old.txt", 1000L, "Old", "misc", "");
+        FileMetadata recent = new FileMetadata("/docs/recent.txt", 5000L, "Recent", "misc", "");
+        when(embeddingService.getSimilarFiles("docs")).thenReturn(List.of("/docs/old.txt", "/docs/recent.txt"));
+        when(fileMetadataRepository.findByIdOptional("/docs/old.txt")).thenReturn(Optional.of(old));
+        when(fileMetadataRepository.findByIdOptional("/docs/recent.txt")).thenReturn(Optional.of(recent));
+
+        List<FileMetadataDto> result = retrievalService.findFiles(
+                "docs", new SearchFilters(null, 3000L, null, null), null);
+
+        assertEquals(1, result.size());
+        assertEquals("/docs/recent.txt", result.get(0).path());
+    }
+
+    @Test
+    void findFiles_appliesTagFilter() {
+        FileMetadata finance = fileMetadata("/docs/report.pdf", "Report", "finance, quarterly", "");
+        FileMetadata personal = fileMetadata("/docs/diary.txt", "Diary", "personal", "");
+        when(embeddingService.getSimilarFiles("docs")).thenReturn(List.of("/docs/report.pdf", "/docs/diary.txt"));
+        when(fileMetadataRepository.findByIdOptional("/docs/report.pdf")).thenReturn(Optional.of(finance));
+        when(fileMetadataRepository.findByIdOptional("/docs/diary.txt")).thenReturn(Optional.of(personal));
+
+        List<FileMetadataDto> result = retrievalService.findFiles(
+                "docs", new SearchFilters(null, null, null, "finance"), null);
+
+        assertEquals(1, result.size());
+        assertEquals("/docs/report.pdf", result.get(0).path());
     }
 }

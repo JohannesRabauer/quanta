@@ -10,6 +10,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import io.quarkiverse.langchain4j.pgvector.PgVectorEmbeddingStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.nio.file.Path;
 import java.util.*;
@@ -24,6 +25,12 @@ public class EmbeddingService {
 
     @Inject
     PgVectorEmbeddingStore embeddingStore;
+
+    @ConfigProperty(name = "quanta.search.default-top-k", defaultValue = "10")
+    int defaultTopK;
+
+    @ConfigProperty(name = "quanta.search.min-score", defaultValue = "0.0")
+    double defaultMinScore;
 
     public void embedFileWithContent(String uuid, Path file, String content, String summary) {
         if (content == null || content.isBlank()) {
@@ -48,15 +55,28 @@ public class EmbeddingService {
         );
     }
 
+    /**
+     * Runs a vector similarity search using the configured default top-k and minimum score.
+     * Kept for backward compatibility with callers that don't need per-request overrides.
+     */
     public List<String> getSimilarFiles(String prompt) {
+        return getSimilarFiles(prompt, defaultTopK, defaultMinScore);
+    }
+
+    /**
+     * Runs a vector similarity search with an explicit top-k and minimum similarity score,
+     * allowing callers to tune retrieval quality per request instead of relying on a fixed cutoff.
+     */
+    public List<String> getSimilarFiles(String prompt, int topK, double minScore) {
         Embedding embedding = embeddingModel.embed(prompt).content();
-        EmbeddingSearchResult<TextSegment> result = embeddingStore.search(
-                EmbeddingSearchRequest
-                        .builder()
-                        .queryEmbedding(embedding)
-                        .maxResults(10)
-                        .build()
-        );
+        EmbeddingSearchRequest.EmbeddingSearchRequestBuilder requestBuilder = EmbeddingSearchRequest
+                .builder()
+                .queryEmbedding(embedding)
+                .maxResults(topK > 0 ? topK : defaultTopK);
+        if (minScore > 0.0) {
+            requestBuilder.minScore(minScore);
+        }
+        EmbeddingSearchResult<TextSegment> result = embeddingStore.search(requestBuilder.build());
         SequencedSet<String> seen = new LinkedHashSet<>();
         result
                 .matches()

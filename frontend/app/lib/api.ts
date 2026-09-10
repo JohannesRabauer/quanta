@@ -8,11 +8,26 @@ async function readErrorMessage(response: Response, fallbackMessage: string) {
   return text || `${fallbackMessage}: ${response.status} ${response.statusText}`;
 }
 
-export async function searchFiles(query: string): Promise<FileMetadata[]> {
-  const response = await fetch(
-    `${API_BASE_URL}/searchFiles?prompt=${encodeURIComponent(query)}`,
-    { cache: "no-store" }
-  );
+export interface SearchFilesParams {
+  extension?: string;
+  modifiedAfter?: number;
+  modifiedBefore?: number;
+  topK?: number;
+}
+
+export async function searchFiles(
+  query: string,
+  filters?: SearchFilesParams
+): Promise<FileMetadata[]> {
+  const params = new URLSearchParams({ prompt: query });
+  if (filters?.extension) params.set("extension", filters.extension);
+  if (filters?.modifiedAfter !== undefined) params.set("modifiedAfter", String(filters.modifiedAfter));
+  if (filters?.modifiedBefore !== undefined) params.set("modifiedBefore", String(filters.modifiedBefore));
+  if (filters?.topK !== undefined) params.set("topK", String(filters.topK));
+
+  const response = await fetch(`${API_BASE_URL}/searchFiles?${params.toString()}`, {
+    cache: "no-store",
+  });
   if (!response.ok) {
     throw new Error(await readErrorMessage(response, "Search failed"));
   }

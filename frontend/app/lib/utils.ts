@@ -15,3 +15,23 @@ export function parseList(value: string | null | undefined): string[] {
 export function normalizeListInput(value: string): string {
   return Array.from(new Set(parseList(value))).join(", ");
 }
+
+/**
+ * Converts a `yyyy-mm-dd` date input value into epoch millis.
+ * When `endOfDay` is true, the time is set to the last millisecond of that day,
+ * so date-range filters can use it as an inclusive upper bound.
+ */
+export function dateInputToEpochMillis(
+  value: string,
+  endOfDay = false
+): number | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (endOfDay) {
+    date.setHours(23, 59, 59, 999);
+  } else {
+    date.setHours(0, 0, 0, 0);
+  }
+  return date.getTime();
+}

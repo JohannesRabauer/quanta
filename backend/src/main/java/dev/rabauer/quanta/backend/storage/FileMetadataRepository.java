@@ -47,6 +47,32 @@ public class FileMetadataRepository implements PanacheRepositoryBase<FileMetadat
         return true;
     }
 
+    /**
+     * Full-text keyword search over summary, tags and path, ranked by Postgres' {@code ts_rank}.
+     * Used as the keyword side of hybrid search, complementing vector similarity matches.
+     *
+     * @return matching file paths ordered by descending keyword relevance
+     */
+    @SuppressWarnings("unchecked")
+    public List<String> searchByKeyword(String query, int limit) {
+        String normalizedQuery = normalizeText(query);
+        if (normalizedQuery == null || limit <= 0) {
+            return List.of();
+        }
+
+        List<String> rows = getEntityManager()
+                .createNativeQuery(
+                        "SELECT path FROM file_metadata " +
+                                "WHERE to_tsvector('english', coalesce(summary, '') || ' ' || coalesce(tags, '') || ' ' || path) " +
+                                "@@ plainto_tsquery('english', ?1) " +
+                                "ORDER BY ts_rank(to_tsvector('english', coalesce(summary, '') || ' ' || coalesce(tags, '') || ' ' || path), plainto_tsquery('english', ?1)) DESC " +
+                                "LIMIT ?2")
+                .setParameter(1, normalizedQuery)
+                .setParameter(2, limit)
+                .getResultList();
+        return rows;
+    }
+
     public List<FileMetadata> findByTag(String tag) {
         String normalizedTag = normalizeText(tag);
         if (normalizedTag == null) {

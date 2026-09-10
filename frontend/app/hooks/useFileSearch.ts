@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileMetadata } from "@/app/types";
+import { FileMetadata, SearchFiltersState, EMPTY_SEARCH_FILTERS } from "@/app/types";
 import { searchFiles, searchByTag, updateFileTags } from "@/app/lib/api";
-import { normalizeListInput } from "@/app/lib/utils";
+import { normalizeListInput, dateInputToEpochMillis } from "@/app/lib/utils";
 
 type SearchMode = "query" | "tag";
 
@@ -17,7 +17,10 @@ interface UseFileSearchReturn {
   editingPath: string | null;
   newTags: string;
   setNewTags: (value: string) => void;
+  filters: SearchFiltersState;
+  setFilters: (value: SearchFiltersState) => void;
   handleSearch: () => Promise<void>;
+  handleApplyFilters: () => Promise<void>;
   handleTagClick: (tag: string) => Promise<void>;
   handleUpdateTags: (path: string) => Promise<void>;
   handleStartEditing: (path: string, currentTags: string) => void;
@@ -33,6 +36,7 @@ export function useFileSearch(): UseFileSearchReturn {
   const [error, setError] = useState<string | null>(null);
   const [editingPath, setEditingPath] = useState<string | null>(null);
   const [newTags, setNewTags] = useState("");
+  const [filters, setFilters] = useState<SearchFiltersState>(EMPTY_SEARCH_FILTERS);
   const lastRequestKeyRef = useRef<string | null>(null);
   const latestRequestIdRef = useRef(0);
 
@@ -47,14 +51,19 @@ export function useFileSearch(): UseFileSearchReturn {
   }, []);
 
   const executeSearch = useCallback(
-    async (mode: SearchMode, value: string, options?: { force?: boolean }) => {
+    async (
+      mode: SearchMode,
+      value: string,
+      searchFilters: SearchFiltersState,
+      options?: { force?: boolean }
+    ) => {
       const normalizedValue = value.trim();
       if (!normalizedValue) {
         clearResults();
         return;
       }
 
-      const requestKey = `${mode}:${normalizedValue.toLowerCase()}`;
+      const requestKey = `${mode}:${normalizedValue.toLowerCase()}:${JSON.stringify(searchFilters)}`;
       if (!options?.force && lastRequestKeyRef.current === requestKey) {
         setQuery(normalizedValue);
         return;
@@ -71,7 +80,11 @@ export function useFileSearch(): UseFileSearchReturn {
         const data =
           mode === "tag"
             ? await searchByTag(normalizedValue)
-            : await searchFiles(normalizedValue);
+            : await searchFiles(normalizedValue, {
+                extension: searchFilters.extension.trim() || undefined,
+                modifiedAfter: dateInputToEpochMillis(searchFilters.modifiedAfter),
+                modifiedBefore: dateInputToEpochMillis(searchFilters.modifiedBefore, true),
+              });
 
         if (requestId !== latestRequestIdRef.current) {
           return;
@@ -105,20 +118,31 @@ export function useFileSearch(): UseFileSearchReturn {
   useEffect(() => {
     const urlQuery = searchParams.get("q");
     const urlTag = searchParams.get("tag");
+    const urlFilters: SearchFiltersState = {
+      extension: searchParams.get("extension") ?? "",
+      modifiedAfter: searchParams.get("modifiedAfter") ?? "",
+      modifiedBefore: searchParams.get("modifiedBefore") ?? "",
+    };
+    setFilters(urlFilters);
 
     if (urlQuery?.trim()) {
-      void executeSearch("query", urlQuery);
+      void executeSearch("query", urlQuery, urlFilters);
       return;
     }
 
     if (urlTag?.trim()) {
-      void executeSearch("tag", urlTag);
+      void executeSearch("tag", urlTag, urlFilters);
       return;
     }
 
     setQuery("");
     clearResults();
   }, [clearResults, executeSearch, searchParams]);
+
+  const buildSearchUrl = (params: Record<string, string>) => {
+    const query = new URLSearchParams(params);
+    return `/?${query.toString()}`;
+  };
 
   const handleSearch = async () => {
     const normalizedQuery = query.trim();
@@ -129,8 +153,19 @@ export function useFileSearch(): UseFileSearchReturn {
       return;
     }
 
-    router.replace(`/?q=${encodeURIComponent(normalizedQuery)}`);
-    await executeSearch("query", normalizedQuery, { force: true });
+    router.replace(
+      buildSearchUrl({
+        q: normalizedQuery,
+        ...(filters.extension ? { extension: filters.extension } : {}),
+        ...(filters.modifiedAfter ? { modifiedAfter: filters.modifiedAfter } : {}),
+        ...(filters.modifiedBefore ? { modifiedBefore: filters.modifiedBefore } : {}),
+      })
+    );
+    await executeSearch("query", normalizedQuery, filters, { force: true });
+  };
+
+  const handleApplyFilters = async () => {
+    await handleSearch();
   };
 
   const handleTagClick = async (tag: string) => {
@@ -140,7 +175,7 @@ export function useFileSearch(): UseFileSearchReturn {
     }
 
     router.replace(`/?tag=${encodeURIComponent(normalizedTag)}`);
-    await executeSearch("tag", normalizedTag, { force: true });
+    await executeSearch("tag", normalizedTag, EMPTY_SEARCH_FILTERS, { force: true });
   };
 
   const handleUpdateTags = async (path: string) => {
@@ -181,7 +216,10 @@ export function useFileSearch(): UseFileSearchReturn {
     editingPath,
     newTags,
     setNewTags,
+    filters,
+    setFilters,
     handleSearch,
+    handleApplyFilters,
     handleTagClick,
     handleUpdateTags,
     handleStartEditing,
