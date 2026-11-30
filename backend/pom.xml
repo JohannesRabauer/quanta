@@ -17,6 +17,8 @@
         <skipITs>false</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
         <quarkus-langchain4j.version>1.10.0</quarkus-langchain4j.version>
+        <quarkus-jooq.version>2.2.0</quarkus-jooq.version>
+        <jooq.version>3.20.3</jooq.version>
         <tika.version>3.3.1</tika.version>
         <pdfbox.version>3.0.7</pdfbox.version>
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
@@ -69,10 +71,6 @@
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-hibernate-orm</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.quarkus</groupId>
             <artifactId>quarkus-jdbc-postgresql</artifactId>
         </dependency>
         <dependency>
@@ -84,8 +82,9 @@
             <artifactId>quarkus-flyway-postgresql</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.quarkus</groupId>
-            <artifactId>quarkus-hibernate-orm-panache</artifactId>
+            <groupId>io.quarkiverse.jooq</groupId>
+            <artifactId>quarkus-jooq</artifactId>
+            <version>${quarkus-jooq.version}</version>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -171,6 +170,66 @@
                         </goals>
                     </execution>
                 </executions>
+            </plugin>
+            <!-- Generates the jOOQ classes (dev.rabauer.quanta.backend.jooq) from the Flyway scripts: jOOQ's DDLDatabase
+                 replays db/migration/*.sql in an in-memory H2, so no running database / Docker is needed at build time. -->
+            <plugin>
+                <groupId>org.jooq</groupId>
+                <artifactId>jooq-codegen-maven</artifactId>
+                <version>${jooq.version}</version>
+                <executions>
+                    <execution>
+                        <id>jooq-codegen</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.jooq</groupId>
+                        <artifactId>jooq-meta-extensions</artifactId>
+                        <version>${jooq.version}</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <generator>
+                        <database>
+                            <name>org.jooq.meta.extensions.ddl.DDLDatabase</name>
+                            <includes>.*</includes>
+                            <excludes>flyway_schema_history</excludes>
+                            <inputSchema>PUBLIC</inputSchema>
+                            <properties>
+                                <property>
+                                    <key>scripts</key>
+                                    <value>src/main/resources/db/migration/*.sql</value>
+                                </property>
+                                <property>
+                                    <key>sort</key>
+                                    <value>semantic</value>
+                                </property>
+                                <property>
+                                    <key>unqualifiedSchema</key>
+                                    <value>none</value>
+                                </property>
+                                <property>
+                                    <key>defaultNameCase</key>
+                                    <value>lower</value>
+                                </property>
+                            </properties>
+                        </database>
+                        <generate>
+                            <deprecated>false</deprecated>
+                            <pojos>false</pojos>
+                            <daos>false</daos>
+                        </generate>
+                        <target>
+                            <packageName>dev.rabauer.quanta.backend.jooq</packageName>
+                            <directory>target/generated-sources/jooq</directory>
+                        </target>
+                    </generator>
+                </configuration>
             </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>

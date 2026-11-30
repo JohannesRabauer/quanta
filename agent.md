@@ -76,12 +76,11 @@ ai-file-search/
 │   │   │   ├── ChatService.java
 │   │   │   ├── RetrievalService.java
 │   │   │   └── TextExtractorService.java
-│   │   ├── storage/           # Database entities
-│   │   │   ├── FileMetadata.java
-│   │   │   └── FileMetadataRepository.java
+│   │   ├── storage/           # Data access (jOOQ): FileMetadata(+Repository), FullTextSearchRepository
 │   │   └── extraction/        # Extraction stage + ExtractionResource
 │   ├── src/main/resources/
 │   │   ├── application.properties
+│   │   ├── db/migration/      # Flyway migrations (V1 baseline, ...) - also the input of the jOOQ codegen
 │   │   └── META-INF/resources/ # Web UI (served at /)
 │   │       ├── index.html     # Shell, icon sprite, theme bootstrap
 │   │       └── app/           # app.js (vanilla ES module), app.css, favicon.svg
@@ -225,16 +224,15 @@ One row per source file (extraction stage); see the Extraction Stage section and
 ### Table: `file_metadata`
 Stores file information (summary, tags, relations, hashes, `index_version`). Embeddings are not stored here but in table `embedding_chunks` (below).
 
-**Key Columns**:
-- `id` (bigserial): Primary key
-- `path` (text): Unique file path
-- `name` (text): File name
-- `hash` (text): SHA-256 hash for deduplication
-- `summary` (text): AI-generated summary
-- `tags` (text): Comma-separated tags
-- `relations` (text): Related topics/entities
-- `size` (bigint): File size in bytes
-- `last_modified` (timestamp): Last modification time
+**Columns**: `path` (PK), `last_modified`, `content_sha256`, `indexed_text_sha256`, `index_version`, `summary`, `tags` (comma-separated), `relations`. The authoritative definition is `backend/src/main/resources/db/migration/`.
+
+### Data layer: Flyway + jOOQ
+- **Schema = Flyway migrations** in `backend/src/main/resources/db/migration/` (`V<n>__description.sql`, run at startup). There is no Hibernate/Panache any more; Hibernate-style auto-DDL does not exist.
+- **Databases created before Flyway** (by Hibernate `update`) are adopted with `quarkus.flyway.baseline-on-migrate=true` + `baseline-version=1`: V1 is skipped for them, V2 (idempotent `ADD COLUMN IF NOT EXISTS`/`CREATE INDEX IF NOT EXISTS`) catches up very old installs. Empty databases run V1, V2, ... The baseline only happens for a non-empty schema without `flyway_schema_history`, so the pgvector extension (objects owned by the extension) does not count as content. A legacy column `file_metadata.vector_uuid` may still exist in old databases; it is not used and not in V1.
+- **jOOQ classes are generated at build time** (`jooq-codegen-maven`, package `dev.rabauer.quanta.backend.jooq`, output `target/generated-sources/jooq`, nothing checked in) with jOOQ's `DDLDatabase`: it replays the Flyway scripts in an in-memory H2, so no running database or Docker daemon is needed (works in `mvnw verify` and `Dockerfile.with-build`). Postgres-only DDL that H2 cannot parse (the GIN expression index) is wrapped in `-- [jooq ignore start]` / `-- [jooq ignore stop]`.
+- **Runtime**: `io.quarkiverse.jooq:quarkus-jooq` (2.2.0) provides the `DSLContext` (dialect `POSTGRES`) on the Agroal datasource, so jOOQ queries join Narayana transactions (`@Transactional`, `QuarkusTransaction`). `Extraction` and `FileMetadata` are plain detached value classes; repositories (`ExtractionRepository`, `FileMetadataRepository`, `FullTextSearchRepository`) map them from/to the generated records. Full-text SQL (`to_tsvector`, `ts_rank`, `ts_headline`) is written as plain-SQL fields; the tsvector expression must stay identical to the `extraction_text_fts` index in V1.
+- **Adding a migration**: create `V<next>__what.sql` (never edit an applied one), run `./mvnw generate-sources` (or any build) to regenerate the jOOQ classes, and use the new columns through `Tables.*`. Repository SQL is tested in `RepositoriesIT` (Testcontainers Postgres migrated by Flyway). Postgres-only syntax that jOOQ's parser rejects must be wrapped in the ignore markers.
+- **`embedding_chunks` is not migrated**: its vector dimension depends on the provider (1024 Ollama, 1536 OpenAI; `quarkus.langchain4j.pgvector.dimension`), so the pgvector store creates it itself (`create-table` default true). Trade-off: a migration with a placeholder would make the schema explicit but the dimension would be frozen at first install and switching providers would need a new migration + re-embedding anyway; leaving it to the store keeps one source of truth for the dimension. Switching provider/dimension requires dropping `embedding_chunks` and re-index all files.
 
 ---
 
@@ -325,7 +323,7 @@ pgvector store of `EmbeddingService`: one row per chunk (~3,000 chars with 300 o
 - **Langchain4j**: LLM integration framework
 - **pgvector**: PostgreSQL vector similarity search
 - **Apache Tika**: Document text extraction
-- **Hibernate ORM**: Database interaction
+- **jOOQ** (quarkus-jooq) + **Flyway**: Database access and schema migrations
 
 ### UI
 - None: plain HTML, CSS and JavaScript served by Quarkus

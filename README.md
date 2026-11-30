@@ -256,6 +256,8 @@ from (same origin), so no CORS configuration is needed.
 
 `docker compose up` starts a Postgres 17 container from the pinned `pgvector/pgvector:0.8.7-pg17-trixie` (Debian trixie, same glibc as the earlier self-built image, so existing `db/data` collations stay valid) image; the scripts in `db/init/` enable the pgvector extension on first start. Data lives in `db/data/`.
 
+**Schema and migrations.** The schema is managed by Flyway (`backend/src/main/resources/db/migration/V*.sql`, applied at backend start). Databases that were created before Flyway (by the former Hibernate auto-update) are adopted automatically as version 1 without touching their data; empty databases get the full schema. The vector table `embedding_chunks` is created by the pgvector store because its dimension depends on the embedding provider. Data access uses [jOOQ](https://www.jooq.org/); the typed classes are generated at build time from the migration scripts (no database or Docker needed for that). To change the schema: add `V<next>__description.sql`, run `./mvnw generate-sources` in `backend/` (any build does it) and use the regenerated classes in `dev.rabauer.quanta.backend.jooq`. Never edit a migration that has already been applied.
+
 ## 🐳 Docker Compose notes
 
 | Command | Provider |
