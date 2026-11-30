@@ -82,7 +82,7 @@ If you need a fully-specified OpenAPI contract, run the service in dev mode and 
 
 - Source layout: `src/main/java/...` (Quarkus Java project structure).
 - Important packages:
-	- `filters` — CORS and HTTP filters
+	- `extraction` — extraction stage (vision OCR, `.quanta.txt`, full-text index) and its REST endpoints
 	- `resources` — JAX-RS REST endpoints
 	- `services` — core business logic (embedding service, retrieval, text extractor, summarizer)
 	- `storage` — file metadata entity & repository

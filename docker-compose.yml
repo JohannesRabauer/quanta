@@ -45,13 +45,3 @@ services:
       - ${QUANTA_DOCUMENTS_PATH:-./resources/demo-files}:/app/resources/demo-files:ro
       # Extracted .quanta.txt files (mirror of the documents folder structure)
       - ${QUANTA_EXTRACTED_PATH:-./resources/extracted}:/app/extracted
-
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: frontend-quanta
-    depends_on:
-      - backend
-    ports:
-      - "3001:3000"
