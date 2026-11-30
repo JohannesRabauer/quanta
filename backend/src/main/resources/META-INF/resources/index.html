@@ -46,6 +46,10 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
     <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </defs>
 </svg>
@@ -99,6 +103,7 @@
 
   <nav class="tabs" aria-label="Views">
     <a class="tab" href="./" data-view="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Search</a>
+    <a class="tab" href="?view=ask" data-view="ask"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Ask</a>
     <a class="tab" href="?view=tags" data-view="tags"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg>Tags</a>
     <a class="tab" href="?view=pipeline" data-view="pipeline"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>Pipeline</a>
   </nav>
@@ -109,6 +114,7 @@
     <div class="results-pane">
       <h1 class="visually-hidden" id="results-title">Search</h1>
       <div id="results-head" class="results-head" aria-live="polite"></div>
+      <div id="filter-panel"></div>
       <div id="results"></div>
     </div>
     <aside class="detail-pane" id="detail" aria-label="File details" hidden>
@@ -120,6 +126,29 @@
       <div id="detail-main"></div>
       <div id="detail-ext"></div>
     </aside>
+  </section>
+
+  <section class="view view-ask" id="view-ask" aria-labelledby="ask-title" hidden>
+    <div class="view-header">
+      <div>
+        <h1 id="ask-title">Ask your documents</h1>
+        <p class="muted">Answers are written by the local AI model from your indexed files and list the files they are based on. Check important facts in the source.</p>
+      </div>
+      <button type="button" class="btn btn-sm" id="chat-new" hidden>
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>New conversation
+      </button>
+    </div>
+    <div class="chat card">
+      <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <form class="chat-composer" id="chat-form" autocomplete="off">
+        <label class="visually-hidden" for="chat-input">Your question</label>
+        <textarea id="chat-input" rows="2" placeholder="Ask a question, e.g. Wann läuft mein Mietvertrag aus?" aria-describedby="chat-hint"></textarea>
+        <button type="submit" class="btn btn-primary" id="chat-send" aria-label="Send question">
+          <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Send</span>
+        </button>
+        <p class="hint" id="chat-hint">Enter sends, Shift+Enter adds a new line. The conversation is kept only in this tab.</p>
+      </form>
+    </div>
   </section>
 
   <section class="view view-tags" id="view-tags" aria-labelledby="tags-title" hidden>

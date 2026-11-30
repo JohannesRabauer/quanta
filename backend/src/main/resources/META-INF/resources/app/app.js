@@ -18,10 +18,14 @@ const WIDE = window.matchMedia('(min-width: 960px)');
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'svg'];
 const SHEET_EXT = ['xls', 'xlsx', 'ods', 'csv'];
 const TEXT_OPEN_LIMIT = 1500;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const NO_FILTERS = Object.freeze({ ext: '', from: '', to: '', ftag: '' });
 
 const state = {
   view: 'search', q: '', mode: 'all', tag: '', file: '',
+  filters: { ...NO_FILTERS }, filtersOpen: false,
   results: null, loading: false, error: null,
+  chat: { messages: [], loading: false, error: null, draft: '' },
   selected: null,
   status: null, statusError: null,
   indexing: null, indexingError: null,
@@ -154,14 +158,35 @@ async function api(path, options = {}) {
 
 function readUrl() {
   const p = new URLSearchParams(location.search);
-  const view = ['tags', 'pipeline'].includes(p.get('view')) ? p.get('view') : 'search';
+  const view = ['tags', 'pipeline', 'ask'].includes(p.get('view')) ? p.get('view') : 'search';
+  const date = (name) => (DATE_RE.test(p.get(name) || '') ? p.get(name) : '');
   return {
     view,
     q: (p.get('q') || '').trim(),
     mode: p.get('mode') === 'exact' ? 'exact' : 'all',
     tag: (p.get('tag') || '').trim(),
     file: p.get('file') || '',
+    filters: {
+      ext: (p.get('ext') || '').trim().replace(/^\./, '').toLowerCase(),
+      from: date('from'),
+      to: date('to'),
+      ftag: (p.get('ftag') || '').trim(),
+    },
   };
+}
+function activeFilterCount() {
+  return Object.values(state.filters).filter(Boolean).length;
+}
+/** Filters as API query parameters; dates are inclusive whole days in the browser's time zone. */
+function filterQuery() {
+  const f = state.filters;
+  const p = new URLSearchParams();
+  if (f.ext) p.set('extension', f.ext);
+  if (f.from) p.set('modifiedAfter', String(new Date(`${f.from}T00:00:00`).getTime()));
+  if (f.to) p.set('modifiedBefore', String(new Date(`${f.to}T23:59:59.999`).getTime()));
+  if (f.ftag) p.set('tag', f.ftag);
+  const qs = p.toString();
+  return qs ? `&${qs}` : '';
 }
 function writeUrl(push) {
   const p = new URLSearchParams();
@@ -170,6 +195,11 @@ function writeUrl(push) {
   else if (state.q) {
     p.set('q', state.q);
     if (state.mode === 'exact') p.set('mode', 'exact');
+    const f = state.filters;
+    if (f.ext) p.set('ext', f.ext);
+    if (f.from) p.set('from', f.from);
+    if (f.to) p.set('to', f.to);
+    if (f.ftag) p.set('ftag', f.ftag);
   }
   if (state.file && state.view === 'search') p.set('file', state.file);
   const qs = p.toString();
@@ -186,19 +216,20 @@ function navigate(patch, { push = true } = {}) {
 // ------------------------------------------------------------------ rendering: shell
 
 function render() {
-  for (const view of ['search', 'tags', 'pipeline']) $(`view-${view}`).hidden = state.view !== view;
+  for (const view of ['search', 'ask', 'tags', 'pipeline']) $(`view-${view}`).hidden = state.view !== view;
   for (const tab of document.querySelectorAll('.tab')) {
     if (tab.dataset.view === state.view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   syncSearchForm();
-  const titles = { search: state.tag ? `#${state.tag}` : state.q, tags: 'Tags', pipeline: 'Pipeline' };
+  const titles = { search: state.tag ? `#${state.tag}` : state.q, ask: 'Ask', tags: 'Tags', pipeline: 'Pipeline' };
   document.title = titles[state.view] ? `${titles[state.view]} · Quanta` : 'Quanta';
 
   if (state.view === 'search') {
     loadResults();
   } else {
     closeSheet(false);
+    if (state.view === 'ask') renderChat();
     if (state.view === 'tags') loadTags();
     if (state.view === 'pipeline') { renderPipeline(); loadProblems(); }
   }
@@ -220,7 +251,7 @@ function updateClearButton() {
 
 function currentSearchKey() {
   if (state.tag) return `tag:${state.tag.toLowerCase()}`;
-  if (state.q) return `${state.mode}:${state.q}`;
+  if (state.q) return `${state.mode}:${state.q}${filterQuery()}`;
   return '';
 }
 
@@ -244,8 +275,8 @@ async function loadResults(force = false) {
   Object.assign(state, { loading: true, error: null });
   renderResults();
   const url = state.tag ? `/searchByTag?tag=${enc(state.tag)}`
-    : state.mode === 'exact' ? `/searchFullText?q=${enc(state.q)}`
-      : `/searchFiles?prompt=${enc(state.q)}`;
+    : state.mode === 'exact' ? `/searchFullText?q=${enc(state.q)}${filterQuery()}`
+      : `/searchFiles?prompt=${enc(state.q)}${filterQuery()}`;
   try {
     const data = await api(url);
     if (seq !== searchSeq) return;
@@ -276,10 +307,94 @@ function syncSelection(fresh = false) {
   }
 }
 
+// ------------------------------------------------------------------ search filters
+
+const EXT_SUGGESTIONS = ['pdf', 'jpg', 'png', 'tif', 'docx', 'xlsx', 'txt', 'md', 'eml'];
+const FILTER_LABELS = { ext: 'Type', from: 'From', to: 'To', ftag: 'Tag' };
+let filterDraft = { ...NO_FILTERS };
+let filterError = null;
+
+function toggleFilters(open = !state.filtersOpen) {
+  state.filtersOpen = open;
+  if (open) {
+    filterDraft = { ...state.filters };
+    filterError = null;
+    if (!state.tags) loadTagSuggestions();
+  }
+  renderResults();
+  if (open) $('filter-ext')?.focus();
+  else $('filter-toggle')?.focus();
+}
+async function loadTagSuggestions() {
+  try {
+    state.tags = await api('/tags');
+    const list = $('tag-options');
+    if (list) mount(list, state.tags.map((t) => h('option', { value: t.tag })));
+  } catch { /* suggestions are optional */ }
+}
+function applyFilters(e) {
+  e.preventDefault();
+  const f = {
+    ext: filterDraft.ext.trim().replace(/^\./, '').toLowerCase(),
+    from: filterDraft.from, to: filterDraft.to, ftag: filterDraft.ftag.trim(),
+  };
+  if (f.from && f.to && f.from > f.to) {
+    filterError = 'The start date is after the end date.';
+    renderFilterPanel();
+    $('filter-from')?.focus();
+    return;
+  }
+  state.filtersOpen = false;
+  navigate({ filters: f, file: '' });
+}
+function removeFilter(key) {
+  navigate({ filters: { ...state.filters, [key]: '' }, file: '' });
+}
+function filterLabel(key, value) {
+  if (key === 'from' || key === 'to') return `${FILTER_LABELS[key]} ${fmtDate(`${value}T12:00:00`)}`;
+  if (key === 'ext') return `${FILTER_LABELS[key]} .${value}`;
+  return `${FILTER_LABELS[key]} #${value}`;
+}
+
+function renderFilterPanel() {
+  const box = $('filter-panel');
+  if (!state.filtersOpen || !state.q || state.tag || state.view !== 'search') { mount(box); return; }
+  const field = (id, label, input) => h('div', { class: 'field' }, h('label', { for: id, text: label }), input);
+  const bind = (key) => (e) => { filterDraft[key] = e.target.value; };
+  mount(box, h('form', { class: 'card filter-form', id: 'filter-form', onsubmit: applyFilters, 'aria-label': 'Search filters' },
+    h('div', { class: 'filter-grid' },
+      field('filter-ext', 'File type', h('input', { type: 'text', id: 'filter-ext', list: 'ext-options', value: filterDraft.ext, placeholder: 'e.g. pdf', autocomplete: 'off', oninput: bind('ext') })),
+      field('filter-from', 'Modified from', h('input', { type: 'date', id: 'filter-from', value: filterDraft.from, oninput: bind('from'), 'aria-invalid': filterError ? 'true' : false, 'aria-describedby': filterError ? 'filter-error' : false })),
+      field('filter-to', 'Modified until', h('input', { type: 'date', id: 'filter-to', value: filterDraft.to, oninput: bind('to') })),
+      field('filter-tag', 'Tag', h('input', { type: 'text', id: 'filter-tag', list: 'tag-options', value: filterDraft.ftag, placeholder: 'e.g. finance', autocomplete: 'off', oninput: bind('ftag') }))),
+    h('datalist', { id: 'ext-options' }, EXT_SUGGESTIONS.map((x) => h('option', { value: x }))),
+    h('datalist', { id: 'tag-options' }, (state.tags || []).map((t) => h('option', { value: t.tag }))),
+    filterError ? h('p', { class: 'field-error', id: 'filter-error', role: 'alert', text: filterError }) : null,
+    h('div', { class: 'filter-actions' },
+      h('button', { type: 'submit', class: 'btn btn-primary btn-sm' }, 'Apply filters'),
+      activeFilterCount() ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { state.filtersOpen = false; navigate({ filters: { ...NO_FILTERS }, file: '' }); } }, 'Clear all') : null,
+      h('button', { type: 'button', class: 'btn btn-sm btn-ghost', onclick: () => toggleFilters(false) }, 'Cancel'))));
+}
+
+function filterControls() {
+  const count = activeFilterCount();
+  const chips = Object.entries(state.filters).filter(([, v]) => v).map(([key, value]) =>
+    h('span', { class: 'filter-chip' }, filterLabel(key, value),
+      h('button', { type: 'button', 'aria-label': `Remove filter ${filterLabel(key, value)}`, onclick: () => removeFilter(key) }, icon('x', 'icon-sm'))));
+  return [
+    chips,
+    h('button', {
+      type: 'button', class: 'btn btn-sm btn-ghost filter-toggle', id: 'filter-toggle',
+      'aria-expanded': String(state.filtersOpen), 'aria-controls': 'filter-panel', onclick: () => toggleFilters(),
+    }, icon('filter', 'icon-sm'), count ? `Filters (${count})` : 'Filters'),
+  ];
+}
+
 function renderResults() {
   const head = $('results-head');
   const body = $('results');
   body.removeAttribute('aria-busy');
+  renderFilterPanel();
 
   if (state.loading) {
     mount(head, h('span', { text: state.tag ? `Loading files tagged #${state.tag}…` : 'Searching…' }));
@@ -313,11 +428,16 @@ function renderResults() {
   } else {
     headParts.push(h('span', {}, h('strong', { text: plural(results.length, 'result') }), ` for “${state.q}”`,
       state.mode === 'exact' ? ' (exact text)' : ''));
+    headParts.push(filterControls());
   }
   mount(head, headParts);
 
   if (!results.length) {
     const actions = [];
+    if (!state.tag && activeFilterCount()) {
+      actions.push(h('button', { class: 'btn btn-primary', type: 'button', onclick: () => navigate({ filters: { ...NO_FILTERS }, file: '' }) },
+        icon('x'), 'Clear filters'));
+    }
     if (!state.tag && state.mode === 'exact') {
       actions.push(h('button', { class: 'btn btn-primary', type: 'button', onclick: () => navigate({ mode: 'all', file: '' }) },
         icon('sparkle'), 'Search by meaning too'));
@@ -328,6 +448,7 @@ function renderResults() {
       h('h2', { text: state.tag ? `No files tagged #${state.tag}` : `Nothing found for “${state.q}”` }),
       h('p', {
         text: state.tag ? 'The tag may have been removed from all files.'
+          : activeFilterCount() ? 'No document matches the search together with the active filters. Remove a filter or clear them all.'
           : state.mode === 'exact'
             ? 'Exact mode only finds documents that contain these words. Check the spelling, or also search by meaning.'
             : 'Check the spelling, use fewer or different words, or try a German or English term. New files show up after they are extracted.',
@@ -906,6 +1027,94 @@ function renderProblems() {
     list));
 }
 
+// ------------------------------------------------------------------ ask (chat over the indexed files)
+
+const CHAT_EXAMPLES = ['Welche Versicherungen habe ich?', 'Summarize my most recent invoices', 'Wann läuft mein Mietvertrag aus?'];
+let chatSeq = 0;
+
+function renderChat() {
+  const chat = state.chat;
+  const log = $('chat-log');
+  $('chat-new').hidden = !chat.messages.length && !chat.error;
+  $('chat-send').disabled = chat.loading;
+  const input = $('chat-input');
+  if (document.activeElement !== input && input.value !== chat.draft) input.value = chat.draft;
+
+  if (!chat.messages.length && !chat.loading && !chat.error) {
+    mount(log, h('div', { class: 'chat-empty' },
+      h('div', { class: 'state-icon' }, icon('message', 'icon-lg')),
+      h('p', { class: 'muted', text: 'Ask a question in German or English. Quanta looks up the most relevant files and answers from their summaries.' }),
+      h('div', { class: 'examples', role: 'group', 'aria-label': 'Example questions' },
+        CHAT_EXAMPLES.map((q) => h('button', { type: 'button', class: 'example', text: q, onclick: () => sendChat(q) })))));
+    return;
+  }
+
+  mount(log,
+    chat.messages.map((m) => m.role === 'user'
+      ? h('div', { class: 'msg msg-user' }, h('span', { class: 'visually-hidden', text: 'You: ' }), h('p', { text: m.content }))
+      : h('div', { class: 'msg msg-assistant' },
+        h('span', { class: 'visually-hidden', text: 'Quanta: ' }),
+        h('p', { text: plainSummary(m.content) }),
+        m.sources && m.sources.length ? h('div', { class: 'msg-sources' },
+          h('span', { class: 'msg-sources-label', text: 'Based on' }),
+          h('ul', { class: 'chips', 'aria-label': 'Source files' }, m.sources.map((s) => h('li', {},
+            h('button', {
+              type: 'button', class: 'chip chip-neutral', title: s.path,
+              onclick: () => navigate({ view: 'search', file: s.path }),
+            }, icon(fileIcon(s.name), 'icon-sm'), s.name || fileName(s.path))))))
+          : h('p', { class: 'msg-sources-label', text: 'No matching files were found for this answer.' }))),
+    chat.loading ? h('div', { class: 'msg msg-assistant msg-pending', 'aria-busy': 'true' },
+      icon('loader', 'spin'), h('span', { text: 'Thinking… a local model can take a minute.' })) : null,
+    chat.error ? h('div', { class: 'alert', role: 'alert' }, icon('alert'),
+      h('div', { class: 'alert-body' },
+        h('strong', { text: 'No answer' }), h('p', { text: chat.error.message }),
+        h('div', {}, h('button', { type: 'button', class: 'btn btn-sm', onclick: retryChat }, icon('refresh', 'icon-sm'), 'Try again')))) : null);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function requestAnswer() {
+  const chat = state.chat;
+  const seq = ++chatSeq;
+  Object.assign(chat, { loading: true, error: null });
+  renderChat();
+  try {
+    const res = await api('/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chat.messages.map(({ role, content }) => ({ role, content })) }),
+    });
+    if (seq !== chatSeq) return;
+    chat.messages.push({ role: 'assistant', content: (res && res.answer) || '', sources: (res && res.sources) || [] });
+  } catch (e) {
+    if (seq !== chatSeq) return;
+    chat.error = e;
+  }
+  chat.loading = false;
+  if (state.view === 'ask') {
+    renderChat();
+    $('chat-input').focus();
+  } else if (!chat.error) {
+    toast('Your answer is ready in Ask');
+  }
+}
+function sendChat(text) {
+  const question = (text ?? $('chat-input').value).trim();
+  if (!question || state.chat.loading) return;
+  state.chat.messages.push({ role: 'user', content: question });
+  state.chat.draft = '';
+  $('chat-input').value = '';
+  requestAnswer();
+}
+function retryChat() {
+  if (state.chat.loading) return;
+  requestAnswer();
+}
+function resetChat() {
+  chatSeq++;
+  state.chat = { messages: [], loading: false, error: null, draft: '' };
+  renderChat();
+  $('chat-input').focus();
+}
+
 // ------------------------------------------------------------------ toasts, clipboard, theme
 
 function toast(message, isError = false) {
@@ -978,13 +1187,19 @@ function init() {
   document.querySelector('.brand').addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    navigate({ view: 'search', q: '', tag: '', file: '' });
+    navigate({ view: 'search', q: '', tag: '', file: '', filters: { ...NO_FILTERS } });
     $('q').focus();
   });
   $('status-pill').addEventListener('click', () => navigate({ view: 'pipeline' }));
   $('theme-toggle').addEventListener('click', () => applyTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]));
   $('detail-back').addEventListener('click', () => closeSheet());
   $('tag-filter').addEventListener('input', renderTags);
+  $('chat-form').addEventListener('submit', (e) => { e.preventDefault(); sendChat(); });
+  $('chat-input').addEventListener('input', (e) => { state.chat.draft = e.target.value; });
+  $('chat-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); }
+  });
+  $('chat-new').addEventListener('click', resetChat);
 
   document.addEventListener('keydown', (e) => {
     const t = e.target;

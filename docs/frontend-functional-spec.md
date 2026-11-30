@@ -23,6 +23,8 @@ internet — no CDN scripts, no web fonts, no analytics.
 | S6 | Stale responses are ignored (only the latest request may update the list) | | old |
 | S7 | Search mode switch: *All* (hybrid) / *Exact text* (`GET /searchFullText?q=`) | Exact mode helps for invoice numbers when semantic hits would only add noise | **NEW** (endpoint existed, UI did not use it) |
 
+| S8 | Filters for a search: file type, modified from/until (whole days, inclusive), tag. Opened from a *Filters* button next to the result count, applied as removable chips, kept in the URL (`&ext=`, `&from=`, `&to=`, `&ftag=`), validated (start after end shows an inline error); the no-results state offers *Clear filters*. Apply to both modes (`/searchFiles` and `/searchFullText` take `extension`, `modifiedAfter`, `modifiedBefore`, `tag`) | ported from main's Next.js filter bar (tag filter **NEW** in the UI) |
+
 ## 2. Results list
 
 | # | Function | Status |
@@ -48,6 +50,19 @@ internet — no CDN scripts, no web fonts, no analytics.
 | D9 | View the extracted text (the `.quanta.txt` body; page markers shown as page separators), with copy button; long text scrolls in its own area | **NEW**, same endpoint |
 | D10 | Error message of a failed/conflicting extraction shown in the detail | **NEW** |
 | D11 | On wide screens the detail is a side panel next to the list; on narrow screens it opens as a full-screen sheet with a Back button (Esc closes) | old (sheet behavior **NEW**) |
+
+## 3b. Ask (chat over the indexed files)
+
+Ported from main's Next.js `/chat` page (see `PRD.md`); backend `POST /chat` unchanged.
+
+| # | Function | Status |
+|---|---|---|
+| C1 | *Ask* tab (`?view=ask`): conversation log (`role="log"`, `aria-live`), multi-line input; Enter sends, Shift+Enter adds a line | ported |
+| C2 | The whole conversation is sent with each question, so follow-ups work; it is kept only in the open tab (also while switching tabs), *New conversation* clears it | ported (*New conversation* **NEW**) |
+| C3 | Pending answer shown as "Thinking…" (local models can take a minute); errors inline with *Try again*, which resends without duplicating the question | ported (retry **NEW**) |
+| C4 | Each answer lists its source files as chips; a chip opens that file's details in the Search view | ported (navigation **NEW**) |
+| C5 | Empty state with example questions (German and English); hint that answers come from the local model and should be checked | **NEW** |
+| C6 | When an answer arrives while another tab is open, a toast says it is ready | **NEW** |
 
 ## 4. Tags
 
@@ -111,6 +126,8 @@ file upload, pagination (backend returns at most a few dozen results), i18n of t
   - `GET /tags` → `[{ "tag": "finance", "count": 4 }]`, sorted by count desc, then name.
   - `GET /indexing/status` → `{ enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult{indexed, renamed, deleted, failed, skipped} }`;
     `total` counts the planned steps (deletions, renames, files to index) and is 0 while the run is planning.
+  - From main (used, not changed): `POST /chat`; filter parameters on `GET /searchFiles`. This branch adds the
+    same filter parameters to `GET /searchFullText`.
   - `GET /extraction/files?status=FAILED&limit=200` → `[{ sourcePath, relativePath, status, error, method, extractedAt }]`.
   - `GET /extraction/file?path=` → `{ sourcePath, relativePath, status, method, model, pageCount, extractedAt, outputPath, error, text }`; 404 if unknown.
   - `GET /files/metadata?path=` → one `FileMetadataDto` (also for extracted-but-not-indexed files),
@@ -137,7 +154,7 @@ minimal", density 6, motion 3) and adapted:
   Windows) with a 16 px base, 1.5 line height, and `ui-monospace` for paths and OCR text.
 - **Layout:** sticky header (logo, search, pipeline status pill, theme toggle) and three views —
   *Search*, *Tags*, *Pipeline* — switched via tabs and the URL (`?q=`, `&mode=exact`, `?tag=`,
-  `?view=tags|pipeline`, `&file=` for the selected file). Search view: results list (≈ 40 %) +
+  `?view=ask|tags|pipeline`, `&ext=&from=&to=&ftag=` for filters, `&file=` for the selected file). Search view: results list (≈ 40 %) +
   detail panel on ≥ 960 px; below that the detail opens as a full-screen sheet.
 - **Spacing:** 4 px base scale (4/8/12/16/24/32/48), 44 px minimum targets, 8 px gaps.
 - **Accessibility:** skip link, landmarks, `aria-live` for result counts and toasts,

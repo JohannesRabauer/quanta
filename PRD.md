@@ -1,5 +1,9 @@
 # PRD: Quanta Chat Interface
 
+> **Update 2026-11-30:** the Next.js frontend was replaced by the web UI served by the Quarkus backend.
+> The chat described here lives in its **Ask** tab (`/?view=ask`); see `docs/frontend-functional-spec.md`
+> section 3b. The backend contract (`POST /chat`) is unchanged.
+
 ## Overview
 Add a conversational chat interface to Quanta that lets users query indexed files using natural language and receive grounded, cited answers — extending the existing semantic search capability into a RAG-based Q&A experience.
 

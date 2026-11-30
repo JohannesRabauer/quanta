@@ -113,7 +113,7 @@ Full spec: `docs/extraction-spec.md`. Key points:
 - `.quanta.txt` has front matter (`quanta-source`, `quanta-source-sha256`, ...) and `<!-- page N -->` markers. Never overwrite/delete a `.quanta.txt` without Quanta front matter; manually edited files (hash differs from `written_sha256`) are never overwritten and their text is used for DB/indexing; source + manual edit changed → status `CONFLICT`.
 - Table `extraction` (PK `source_path`; `content_sha256`, `output_path`, `method`, `model`, `status`, `text`, `written_sha256`, ...) with a German+English GIN full-text index; `file_metadata.content_sha256` links indexing to hashes.
 - Named langchain4j model `vision` (Ollama `qwen3-vl:4b-instruct`, OpenAI `gpt-4o-mini`); Ollama runs with `OLLAMA_MAX_LOADED_MODELS=2` (chat + embedding alternate during indexing; Ollama evicts by VRAM), no preloading; vision model gets `num-ctx=8192`, `num-predict=4096`.
-- Endpoints: `POST /extraction/run`, `GET /extraction/status`, `GET /searchFullText?q=`; `GET /searchFiles` is hybrid (full-text first, then semantic).
+- Endpoints: `POST /extraction/run`, `GET /extraction/status`, `GET /searchFullText?q=`; `GET /searchFiles` is hybrid (exact full-text first, then RRF of vector + metadata keywords).
 
 ---
 
@@ -124,8 +124,9 @@ OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /searchFiles?prompt=` | Hybrid search: full-text hits first, then semantic hits → `FileMetadataDto[]` (`name`, `path`, `lastModified` epoch ms, `summary`, `tags`, `relations`; tags/relations comma-separated) |
-| `GET /searchFullText?q=` | Ranked Postgres full-text search only (German + English) |
+| `GET /searchFiles?prompt=` | Hybrid search: exact full-text hits on the extracted text first, then vector + summary/tags/path keyword hits fused with Reciprocal Rank Fusion → `FileMetadataDto[]` (`name`, `path`, `lastModified` epoch ms, `summary`, `tags`, `relations`; tags/relations comma-separated). Optional `extension`, `modifiedAfter`, `modifiedBefore` (epoch ms), `tag`, `topK` |
+| `GET /searchFullText?q=` | Ranked Postgres full-text search only (German + English); same filter params |
+| `POST /chat` | `{messages: [{role, content}]}` → `{answer, sources: [{name, path}]}`; answers from the summaries of the most similar files |
 | `GET /searchByTag?tag=` | Files carrying the tag (case-insensitive) |
 | `GET /tags` | All tags with file counts `[{tag, count}]`, most used first |
 | `GET /files/metadata?path=` | One `FileMetadataDto` (also for extracted-but-not-indexed files); 404 if unknown |
@@ -236,10 +237,10 @@ Stores file information and embeddings.
 Full functional spec and design decisions: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md).
 
 - `index.html`: header (search field with All/Exact mode, pipeline status pill, theme toggle), tabs
-  (Search / Tags / Pipeline), an inline SVG icon sprite, and a tiny inline script that applies the stored theme
+  (Search / Ask / Tags / Pipeline), an inline SVG icon sprite, and a tiny inline script that applies the stored theme
   before first paint.
 - `app/app.js`: one ES module. State lives in a plain `state` object and the URL (`?q=&mode=exact`, `?tag=`,
-  `?view=tags|pipeline`, `&file=` for the selected file); `render()` derives the DOM from it. Stale search
+  `?view=ask|tags|pipeline`, filters `&ext=&from=&to=&ftag=`, `&file=` for the selected file); `render()` derives the DOM from it. Stale search
   responses are ignored via a sequence number. Pipeline status is polled every 3 s while running, 30 s otherwise,
   paused while the tab is hidden.
 - `app/app.css`: semantic colour tokens on `:root`, dark values under `prefers-color-scheme: dark` (unless
