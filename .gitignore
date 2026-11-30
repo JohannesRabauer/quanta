@@ -2,3 +2,6 @@
 /db/data
 /ollama/data
 resources/extracted/
+
+# Local settings (paths to personal documents/database)
+/.env

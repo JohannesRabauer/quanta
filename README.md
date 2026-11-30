@@ -179,6 +179,8 @@ $env:QUANTA_EXTRACTED_PATH = "D:\Scans-extracted"  # default: ./resources/extrac
 docker compose -f docker-compose.yml -f docker-compose.ollama.yml up
 ```
 
+**Running on your own documents (keep data safe)**: copy `.env.example` to `.env` and set the three folders (documents, extracted text, database). Use a **separate database folder per document folder** (`QUANTA_DB_PATH`); the demo setup uses `./db/data`. The documents are mounted read-only and the extracted text goes to a different folder, so originals are never touched. Stop the demo stack first (`docker compose down`; data stays in its folder), because the container names are fixed. Back the database up with `docker exec -e PGPASSWORD=not-secure db-quanta pg_dump -U quanta -d quanta -Fc -f /tmp/quanta.dump` and `docker cp db-quanta:/tmp/quanta.dump .`.
+
 **Privacy**: with the Ollama setup everything stays on your machine. With the OpenAI setup, documents (page images and text) are sent to OpenAI.
 
 **Speed (6 GB VRAM)**: the 6 GB GPU cannot hold the vision model together with the others, so extraction runs over all pending files first, then indexing. Expect roughly 10-30 s per page; the first run over a big archive can take days. It is resumable (committed per file) and processes the newest files first.
@@ -281,6 +283,7 @@ from (same origin), so no CORS configuration is needed.
 | `QUARKUS_PROFILE` | Backend | Set to `openai` to use OpenAI; omit for Ollama (default) |
 | `QUANTA_DOCUMENTS_PATH` | Docker Compose | Host folder with your documents (default `./resources/demo-files`) |
 | `QUANTA_EXTRACTED_PATH` | Docker Compose | Host folder for extracted `.quanta.txt` files (default `./resources/extracted`) |
+| `QUANTA_DB_PATH` | Docker Compose | Host folder with the PostgreSQL data (default `./db/data`) |
 | `QUANTA_HTTP_PORT` | Docker Compose | Host port of the web UI / API (default `8080`) |
 | `QUANTA_BIND_ADDRESS` | Docker Compose | Host address the ports are published on (default `127.0.0.1`) |
 | `QUANTA_DB_PASSWORD` | Docker Compose | Postgres password (default `not-secure`; only relevant for a fresh `db/data`) |
