@@ -6,9 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import java.nio.file.Path;
-import java.util.UUID;
-
 @Entity
 @Table(name = "file_metadata")
 public class FileMetadata extends PanacheEntityBase {
@@ -20,15 +17,16 @@ public class FileMetadata extends PanacheEntityBase {
     @Column(name = "last_modified")
     private Long lastModified;
 
-    @Column(name = "vector_uuid")
-    private String vectorUUID;
-
     @Column(name = "content_sha256", length = 64)
     private String contentSha256;
 
     /** SHA-256 of the extraction text this row was indexed from (null for rows indexed by older versions). */
     @Column(name = "indexed_text_sha256", length = 64)
     private String indexedTextSha256;
+
+    /** Version of the indexing recipe (prompts, chunking) the row was produced with; see IndexingService. */
+    @Column(name = "index_version")
+    private Integer indexVersion;
 
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
@@ -48,11 +46,6 @@ public class FileMetadata extends PanacheEntityBase {
         this.summary = summary;
         this.tags = tags;
         this.relations = relations;
-        this.vectorUUID = UUID.randomUUID().toString();
-    }
-
-    public static String toAbsoluteFileString(Path filePath) {
-        return filePath.toAbsolutePath().toString();
     }
 
     public String getPath() {
@@ -79,12 +72,12 @@ public class FileMetadata extends PanacheEntityBase {
         this.summary = summary;
     }
 
-    public String getVectorUUID() {
-        return vectorUUID;
+    public Integer getIndexVersion() {
+        return indexVersion;
     }
 
-    public void setVectorUUID(String vectorUUID) {
-        this.vectorUUID = vectorUUID;
+    public void setIndexVersion(Integer indexVersion) {
+        this.indexVersion = indexVersion;
     }
 
     public String getContentSha256() {

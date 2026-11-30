@@ -16,7 +16,7 @@ internet — no CDN scripts, no web fonts, no analytics.
 | # | Function | Notes | Status |
 |---|---|---|---|
 | S1 | One search field, focused on page load | Placeholder hints at both exact terms (invoice numbers, names) and natural-language questions | old |
-| S2 | Hybrid search via `GET /searchFiles?prompt=` | Full-text hits (Postgres, German + English) first, then semantic hits | old (hybrid backend is new) |
+| S2 | Hybrid search via `GET /searchFiles?prompt=` | Full-text hits (Postgres, German + English) first, then semantic hits (best passage per file, minimum similarity `quanta.search.min-score`); at most `topK` results, unrelated queries return nothing | old (hybrid backend is new) |
 | S3 | Submit with Enter or the search button; button disabled while the field is empty | | old |
 | S4 | Keyboard shortcut `/` (and `Ctrl+K`) focuses the search field from anywhere; `Esc` in the field clears it | | **NEW** |
 | S5 | Query is kept in the URL (`?q=`), so reload, back/forward and bookmarks work | | old |
@@ -31,6 +31,7 @@ internet — no CDN scripts, no web fonts, no analytics.
 |---|---|---|
 | R1 | Result count ("12 results for …" / "12 files tagged …") | old |
 | R2 | Each result: file-type icon, file name, folder path (shortened, full path on hover), summary (2 lines), first tags, last-modified date | old (tags + date in list are **NEW**) |
+| R2b | Each result shows why it matched: a short excerpt (highlighted terms for full-text hits, the best-matching passage for semantic hits), the page of that passage ("p. 3") and its similarity ("82% match") when known | **NEW**, **API NEW** `snippet`, `page`, `score` on `FileMetadataDto` |
 | R3 | Files that are extracted but not yet indexed (no summary) show "Not summarized yet" instead of a blank | **NEW** |
 | R4 | Click or Enter selects a result and shows its details; ↑/↓ move the selection; the first result is selected by default on wide screens | old (keyboard **NEW**) |
 | R5 | The selected result is visibly highlighted and announced (`aria-selected`) | old |
@@ -53,14 +54,14 @@ internet — no CDN scripts, no web fonts, no analytics.
 
 ## 3b. Ask (chat over the indexed files)
 
-Ported from main's Next.js `/chat` page (see `PRD.md`); backend `POST /chat` unchanged.
+Ported from main's Next.js `/chat` page (see `PRD.md`). The backend answers from the text of the best-matching passages (vector chunks + full-text hits), not just summaries.
 
 | # | Function | Status |
 |---|---|---|
 | C1 | *Ask* tab (`?view=ask`): conversation log (`role="log"`, `aria-live`), multi-line input; Enter sends, Shift+Enter adds a line | ported |
 | C2 | The whole conversation is sent with each question, so follow-ups work; it is kept only in the open tab (also while switching tabs), *New conversation* clears it | ported (*New conversation* **NEW**) |
 | C3 | Pending answer shown as "Thinking…" (local models can take a minute); errors inline with *Try again*, which resends without duplicating the question | ported (retry **NEW**) |
-| C4 | Each answer lists its source files as chips; a chip opens that file's details in the Search view | ported (navigation **NEW**) |
+| C4 | Each answer lists as chips only the files whose passages were used, with the page ("report.pdf, p. 3"); a chip opens that file's details in the Search view | ported (navigation **NEW**, page **API NEW** `sources[].page`) |
 | C5 | Empty state with example questions (German and English); hint that answers come from the local model and should be checked | **NEW** |
 | C6 | When an answer arrives while another tab is open, a toast says it is ready | **NEW** |
 
@@ -79,6 +80,7 @@ Ported from main's Next.js `/chat` page (see `PRD.md`); backend `POST /chat` unc
 | E1 | Status indicator in the header: idle / running (with done/total) / disabled; polls `GET /extraction/status` (every 3 s while running, every 30 s otherwise, paused while the tab is hidden) | **NEW** |
 | E2 | Status page/panel: counts per status DONE, FAILED, UNSUPPORTED, SKIPPED, CONFLICT; running flag, current file, progress bar done/total, run started at | **NEW** |
 | E2b | Indexing stage (summary, tags, embeddings) shown as its own step after extraction: running/idle/off, progress done/total, current file, last run result (indexed / moved / removed / failed); the header pill says "Indexing n / m" while it runs | **NEW**, **API NEW** `GET /indexing/status` |
+| E3b | "Re-index all" button next to it (after a confirmation): `POST /indexing/run?force=true` creates summary, tags and embeddings of every file again, e.g. after changing models or prompts; 202 → "Re-indexing started", 409 → the server's reason; disabled while a run is active | **NEW**, **API NEW** |
 | E3 | "Run pipeline now" button (extraction, then indexing) → `POST /extraction/run`; 202 → "Run started", 409 → show the server's reason (already running / disabled); button disabled while running | **NEW** |
 | E4 | List of files with a problem status (FAILED, CONFLICT; also UNSUPPORTED, SKIPPED on demand) with relative path, error message, extracted-at; click opens the file detail | **NEW**, **API NEW** `GET /extraction/files?status=&limit=` |
 | E5 | Short explanation of what each status means (e.g. CONFLICT = source changed after the `.quanta.txt` was edited by hand) | **NEW** |
@@ -124,9 +126,11 @@ file upload, pagination (backend returns at most a few dozen results), i18n of t
   project). Fonts: system font stack (`system-ui`, `Segoe UI`, …) and `ui-monospace` for paths.
 - New read-only endpoints (all JSON):
   - `GET /tags` → `[{ "tag": "finance", "count": 4 }]`, sorted by count desc, then name.
+  - `POST /indexing/run?force=false` → 202 (started in the background) or 409; `force=true` re-indexes every file.
   - `GET /indexing/status` → `{ enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult{indexed, renamed, deleted, failed, skipped} }`;
     `total` counts the planned steps (deletions, renames, files to index) and is 0 while the run is planning.
-  - From main (used, not changed): `POST /chat`; filter parameters on `GET /searchFiles`. This branch adds the
+  - `POST /chat` → `{ answer, sources[{ name, path, page }] }` (sources only for files whose passages were used);
+    `GET /searchFiles` results carry `snippet`, `page` and `score` in addition to the file fields. This branch adds the
     same filter parameters to `GET /searchFullText`.
   - `GET /extraction/files?status=FAILED&limit=200` → `[{ sourcePath, relativePath, status, error, method, extractedAt }]`.
   - `GET /extraction/file?path=` → `{ sourcePath, relativePath, status, method, model, pageCount, extractedAt, outputPath, error, text }`; 404 if unknown.

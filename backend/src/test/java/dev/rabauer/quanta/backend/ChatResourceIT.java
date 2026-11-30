@@ -6,6 +6,7 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.rabauer.quanta.backend.services.ChunkHit;
 import dev.rabauer.quanta.backend.services.EmbeddingService;
 import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
@@ -26,7 +27,13 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,14 +56,12 @@ class ChatResourceIT {
     }
 
     @Test
-    void chat_returnsGroundedAnswerWithCitations() {
-        persist(
-                new FileMetadata("/docs/report.pdf", 0L, "Q3 revenue increased", "finance", ""),
-                new FileMetadata("/docs/notes/follow-up.md", 0L, "Hiring continued", "ops", "")
-        );
-        when(embeddingService.getSimilarFiles("What does the report say about Q3?"))
-                .thenReturn(List.of("/docs/report.pdf", "/docs/notes/follow-up.md"));
-        when(chatModel.chat(anyList())).thenReturn(chatResponse("Q3 revenue increased and hiring continued."));
+    void chat_putsChunkTextIntoContext_andCitesOnlyFilesWhoseChunksWereUsed() {
+        when(embeddingService.searchChunks(eq("What does the report say about Q3?"), anyInt(), anyDouble(), isNull()))
+                .thenReturn(List.of(
+                        new ChunkHit("/docs/report.pdf", 3, 1, "Q3 revenue increased by 12 percent.", 0.9),
+                        new ChunkHit("/docs/notes/follow-up.md", null, 0, "Hiring continued.", 0.8)));
+        when(chatModel.chat(anyList())).thenReturn(chatResponse("Q3 revenue increased by 12 percent."));
 
         given()
                 .contentType("application/json")
@@ -70,9 +75,11 @@ class ChatResourceIT {
                 .when().post("/chat")
                 .then()
                 .statusCode(200)
-                .body("answer", is("Q3 revenue increased and hiring continued."))
+                .body("answer", is("Q3 revenue increased by 12 percent."))
                 .body("sources.name", contains("report.pdf", "follow-up.md"))
-                .body("sources.path", contains("/docs/report.pdf", "/docs/notes/follow-up.md"));
+                .body("sources.path", contains("/docs/report.pdf", "/docs/notes/follow-up.md"))
+                .body("sources[0].page", is(3))
+                .body("sources[1].page", nullValue());
 
         List<ChatMessage> modelMessages = captureModelMessages();
         assertEquals(2, modelMessages.size());
@@ -80,18 +87,30 @@ class ChatResourceIT {
         SystemMessage systemMessage = assertInstanceOf(SystemMessage.class, modelMessages.getFirst());
         UserMessage userMessage = assertInstanceOf(UserMessage.class, modelMessages.get(1));
 
-        assertTrue(systemMessage.text().contains("File: /docs/report.pdf"));
-        assertTrue(systemMessage.text().contains("Summary: Q3 revenue increased"));
-        assertTrue(systemMessage.text().contains("File: /docs/notes/follow-up.md"));
-        assertTrue(systemMessage.text().contains("Summary: Hiring continued"));
+        assertTrue(systemMessage.text().contains("report.pdf, page 3"));
+        assertTrue(systemMessage.text().contains("Q3 revenue increased by 12 percent."));
+        assertTrue(systemMessage.text().contains("follow-up.md"));
+        assertTrue(systemMessage.text().contains("Hiring continued."));
         assertEquals("What does the report say about Q3?", userMessage.singleText());
     }
 
     @Test
+    void chat_withoutRelevantChunks_hasNoSources() {
+        when(chatModel.chat(anyList())).thenReturn(chatResponse("Nothing found."));
+
+        given()
+                .contentType("application/json")
+                .body("{\"messages\":[{\"role\":\"user\",\"content\":\"banana smoothie recipe\"}]}")
+                .when().post("/chat")
+                .then()
+                .statusCode(200)
+                .body("sources.size()", is(0));
+    }
+
+    @Test
     void chat_forwardsConversationHistoryForFollowUpQuestions() {
-        persist(new FileMetadata("/docs/report.pdf", 0L, "Q3 revenue increased", "finance", ""));
-        when(embeddingService.getSimilarFiles("Can you elaborate on that?"))
-                .thenReturn(List.of("/docs/report.pdf"));
+        when(embeddingService.searchChunks(anyString(), anyInt(), anyDouble(), isNull()))
+                .thenReturn(List.of(new ChunkHit("/docs/report.pdf", 1, 0, "Q3 revenue increased.", 0.9)));
         when(chatModel.chat(anyList())).thenReturn(chatResponse("Revenue grew because enterprise renewals accelerated."));
 
         given()
@@ -112,7 +131,9 @@ class ChatResourceIT {
                 .body("sources.name", contains("report.pdf"))
                 .body("sources.path", contains("/docs/report.pdf"));
 
-        verify(embeddingService).getSimilarFiles("Can you elaborate on that?");
+        // the short follow-up is searched together with the previous question
+        verify(embeddingService).searchChunks(eq("Summarize the Q3 report. Can you elaborate on that?"), anyInt(),
+                anyDouble(), isNull());
 
         List<ChatMessage> modelMessages = captureModelMessages();
         assertEquals(4, modelMessages.size());

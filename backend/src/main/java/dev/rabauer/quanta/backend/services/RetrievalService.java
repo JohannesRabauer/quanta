@@ -1,23 +1,24 @@
 package dev.rabauer.quanta.backend.services;
 
 import dev.rabauer.quanta.backend.extraction.ExtractionRepository;
-import dev.rabauer.quanta.backend.extraction.FullTextHit;
 import dev.rabauer.quanta.backend.resources.FileMetadataDto;
 import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
+import dev.rabauer.quanta.backend.storage.FileNames;
+import dev.rabauer.quanta.backend.storage.FullTextSearchRepository;
+import dev.rabauer.quanta.backend.storage.TagLists;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @ApplicationScoped
 public class RetrievalService {
@@ -32,82 +33,160 @@ public class RetrievalService {
     /** Maximum number of exact full-text hits (extracted document text) per search. */
     static final int FULL_TEXT_LIMIT = 20;
 
+    /** Chunks fetched per wanted file: several chunks of one file collapse into one result. */
+    static final int CHUNKS_PER_FILE = 4;
+
+    /** Candidates for keyword/full-text search are over-fetched by this factor while filters are active. */
+    static final int FILTER_OVERFETCH = 5;
+
+    /** Snippets of vector hits are cut to this many characters. */
+    static final int SNIPPET_CHARS = 350;
+
     @Inject
     FileMetadataRepository fileMetadataRepository;
     @Inject
     ExtractionRepository extractionRepository;
+    @Inject
+    FullTextSearchRepository fullTextSearchRepository;
     @Inject
     EmbeddingService embeddingService;
 
     @ConfigProperty(name = "quanta.search.default-top-k", defaultValue = "10")
     int defaultTopK;
 
-    public List<FileMetadataDto> findFiles(String prompt) {
-        return findFiles(prompt, SearchFilters.none(), null);
-    }
+    @ConfigProperty(name = "quanta.search.min-score", defaultValue = "0.0")
+    double minScore;
 
     /**
-     * Hybrid search in two tiers, de-duplicated by path, with the filters applied to every hit:
+     * Hybrid search in two tiers, de-duplicated by path, limited to {@code topK} files:
      * <ol>
      *   <li>exact hits: Postgres full-text search over the extracted text of the whole document
      *       (German + English), so exact terms such as invoice numbers or names always come first;</li>
-     *   <li>fused hits: vector similarity and keyword matches on summary, tags and path, combined with
-     *       Reciprocal Rank Fusion and limited to {@code topK}.</li>
+     *   <li>fused hits: vector similarity of the document chunks (best chunk per file, above the minimum score)
+     *       and keyword matches on summary, tags and path, combined with Reciprocal Rank Fusion.</li>
      * </ol>
+     * Filters are pushed into the vector query (as a path restriction); the keyword and full-text candidates are
+     * over-fetched and filtered afterwards.
      *
-     * @param prompt  the search query
-     * @param filters optional filters (extension, modified date range, tag)
-     * @param topK    optional override for the number of fused results; falls back to the configured default
-     *                when {@code null} or non-positive
+     * @param topK optional override for the number of results; falls back to the configured default when
+     *             {@code null} or non-positive
      */
     public List<FileMetadataDto> findFiles(String prompt, SearchFilters filters, Integer topK) {
-        int effectiveTopK = (topK != null && topK > 0) ? topK : defaultTopK;
+        int k = (topK != null && topK > 0) ? topK : defaultTopK;
+        SearchFilters f = filters == null ? SearchFilters.none() : filters;
+        int overfetch = f.isEmpty() ? 1 : FILTER_OVERFETCH;
 
-        List<FileMetadataDto> exact = findFilesFullText(prompt, Math.max(FULL_TEXT_LIMIT, effectiveTopK));
+        // Vector side: filters narrow the candidate files before the nearest-neighbour search.
+        Set<String> allowed = f.isEmpty() ? null : allowedPaths(f);
+        List<ChunkHit> bestChunks = EmbeddingService.bestPerFile(
+                embeddingService.searchChunks(prompt, k * CHUNKS_PER_FILE, minScore, allowed));
+        Map<String, ChunkHit> chunkByPath = new LinkedHashMap<>();
+        bestChunks.forEach(hit -> chunkByPath.put(hit.path(), hit));
+        List<String> vectorRanked = bestChunks.stream().map(ChunkHit::path).toList();
 
-        List<String> vectorRanked = embeddingService.getSimilarFiles(prompt);
-        List<String> keywordRanked = fileMetadataRepository.searchByKeyword(prompt, effectiveTopK);
-        List<FileMetadataDto> fused = fuseRankings(vectorRanked, keywordRanked, effectiveTopK).stream()
+        List<String> keywordRanked = fileMetadataRepository.searchByKeyword(prompt, k * overfetch).stream()
+                .filter(path -> allowed == null || allowed.contains(path))
+                .toList();
+
+        List<FileMetadataDto> exact = findFilesFullText(prompt, f, Math.max(FULL_TEXT_LIMIT, k) * overfetch).stream()
+                .map(dto -> addVectorMatch(dto, chunkByPath.get(dto.path())))
+                .toList();
+
+        List<FileMetadataDto> fused = fuseRankings(vectorRanked, keywordRanked, k).stream()
                 .map(fileMetadataRepository::findByIdOptional)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
                 .map(this::entityToDto)
+                .map(dto -> addVectorMatch(dto, chunkByPath.get(dto.path())))
                 .toList();
 
-        return mergeDistinct(exact, fused).stream()
-                .filter(dto -> matchesFilters(dto, filters))
-                .toList();
+        return mergeDistinct(exact, fused).stream().limit(k).toList();
+    }
+
+    /** Fills snippet/page/score from the file's best chunk, keeping an existing (highlighted) snippet. */
+    private static FileMetadataDto addVectorMatch(FileMetadataDto dto, ChunkHit chunk) {
+        if (chunk == null) {
+            return dto;
+        }
+        String snippet = dto.snippet() != null ? dto.snippet() : snippetOf(chunk.text());
+        return dto.withMatch(snippet, chunk.page(), chunk.score());
+    }
+
+    static String snippetOf(String chunkText) {
+        String text = chunkText.replaceAll("\\s+", " ").strip();
+        if (text.length() <= SNIPPET_CHARS) {
+            return text;
+        }
+        int cut = text.lastIndexOf(' ', SNIPPET_CHARS);
+        return text.substring(0, cut > SNIPPET_CHARS / 2 ? cut : SNIPPET_CHARS) + " …";
+    }
+
+    /** Files (by path) of the metadata table that satisfy the filters. */
+    private Set<String> allowedPaths(SearchFilters filters) {
+        Set<String> paths = new LinkedHashSet<>();
+        for (FileMetadata metadata : fileMetadataRepository.listAll()) {
+            if (matchesFilters(entityToDto(metadata), filters)) {
+                paths.add(metadata.getPath());
+            }
+        }
+        return paths;
     }
 
     /** Ranked Postgres full-text search; extracted but not yet indexed files are returned without summary/tags. */
-    public List<FileMetadataDto> findFilesFullText(String query) {
-        return findFilesFullText(query, SearchFilters.none());
-    }
-
-    /** {@link #findFilesFullText(String)} with the given filters applied. */
     public List<FileMetadataDto> findFilesFullText(String query, SearchFilters filters) {
-        return findFilesFullText(query, FULL_TEXT_LIMIT).stream()
-                .filter(dto -> matchesFilters(dto, filters))
+        SearchFilters f = filters == null ? SearchFilters.none() : filters;
+        return findFilesFullText(query, f, FULL_TEXT_LIMIT * (f.isEmpty() ? 1 : FILTER_OVERFETCH)).stream()
+                .limit(FULL_TEXT_LIMIT)
                 .toList();
     }
 
-    private List<FileMetadataDto> findFilesFullText(String query, int limit) {
-        List<FullTextHit> hits;
+    private List<FileMetadataDto> findFilesFullText(String query, SearchFilters filters, int limit) {
+        List<FullTextSearchRepository.Match> hits;
         try {
-            hits = extractionRepository.searchFullText(query, limit);
+            hits = fullTextSearchRepository.search(query, limit);
         } catch (RuntimeException e) {
             LOG.warn("Full-text search failed, continuing without it", e);
             return List.of();
         }
         return hits.stream()
                 .map(hit -> {
-                    FileMetadata metadata = fileMetadataRepository.findById(hit.sourcePath());
-                    return metadata != null
+                    FileMetadata metadata = fileMetadataRepository.findById(hit.path());
+                    FileMetadataDto dto = metadata != null
                             ? entityToDto(metadata)
-                            : new FileMetadataDto(extractFileName(hit.sourcePath()), hit.sourcePath(),
-                            hit.lastModified(), null, null, null);
+                            : new FileMetadataDto(FileNames.of(hit.path()), hit.path(), hit.lastModified(), null,
+                            null, null);
+                    return dto.withMatch(hit.headline(), null, null);
                 })
+                .filter(dto -> matchesFilters(dto, filters))
                 .toList();
+    }
+
+    /**
+     * Chunks to ground a chat answer: the best vector chunks plus, for files that matched by exact full-text
+     * search but are missing from the vector hits, their best chunk. Best first, at most {@code maxChunks}.
+     */
+    public List<ChunkHit> findChunks(String query, int maxChunks) {
+        List<ChunkHit> vector = embeddingService.searchChunks(query, maxChunks, minScore, null);
+        Set<String> vectorPaths = new LinkedHashSet<>();
+        vector.forEach(hit -> vectorPaths.add(hit.path()));
+
+        List<String> missing = new ArrayList<>();
+        try {
+            for (FullTextSearchRepository.Match hit : fullTextSearchRepository.search(query, 5)) {
+                if (!vectorPaths.contains(hit.path()) && fileMetadataRepository.findById(hit.path()) != null) {
+                    missing.add(hit.path());
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Full-text search failed, continuing without it", e);
+        }
+        List<ChunkHit> extra = missing.isEmpty() ? List.of() : EmbeddingService.bestPerFile(
+                embeddingService.searchChunks(query, missing.size() * CHUNKS_PER_FILE, 0.0, missing));
+
+        List<ChunkHit> all = new ArrayList<>(vector.subList(0, Math.min(vector.size(), maxChunks - extra.size())));
+        all.addAll(extra);
+        all.sort(java.util.Comparator.comparingDouble(ChunkHit::score).reversed());
+        return all;
     }
 
     /** Concatenates the lists, dropping later entries whose path was already seen. */
@@ -124,7 +203,7 @@ public class RetrievalService {
      * Paths present in only one list still receive a score, so a strong vector-only or
      * keyword-only match isn't discarded just because the other signal missed it.
      */
-    private List<String> fuseRankings(List<String> vectorRanked, List<String> keywordRanked, int topK) {
+    static List<String> fuseRankings(List<String> vectorRanked, List<String> keywordRanked, int topK) {
         Map<String, Double> fusedScores = new LinkedHashMap<>();
         addRankScores(fusedScores, vectorRanked);
         addRankScores(fusedScores, keywordRanked);
@@ -136,22 +215,21 @@ public class RetrievalService {
                 .toList();
     }
 
-    private void addRankScores(Map<String, Double> fusedScores, List<String> rankedPaths) {
+    private static void addRankScores(Map<String, Double> fusedScores, List<String> rankedPaths) {
         for (int rank = 0; rank < rankedPaths.size(); rank++) {
             double rankScore = 1.0 / (RRF_RANK_CONSTANT + rank + 1);
             fusedScores.merge(rankedPaths.get(rank), rankScore, Double::sum);
         }
     }
 
-    private boolean matchesFilters(FileMetadataDto file, SearchFilters filters) {
+    static boolean matchesFilters(FileMetadataDto file, SearchFilters filters) {
         if (filters == null || filters.isEmpty()) {
             return true;
         }
 
-        if (filters.extension() != null) {
-            if (!filters.extension().equalsIgnoreCase(extractExtension(file.path()))) {
-                return false;
-            }
+        if (filters.extension() != null
+                && !filters.extension().equalsIgnoreCase(FileNames.extension(file.path()))) {
+            return false;
         }
 
         Long lastModified = file.lastModified();
@@ -163,30 +241,9 @@ public class RetrievalService {
         }
 
         if (filters.tag() != null) {
-            List<String> tags = splitTags(file.tags());
-            if (tags.stream().noneMatch(existingTag -> existingTag.equalsIgnoreCase(filters.tag()))) {
-                return false;
-            }
+            return TagLists.parse(file.tags()).stream().anyMatch(tag -> tag.equalsIgnoreCase(filters.tag()));
         }
-
         return true;
-    }
-
-    private String extractExtension(String path) {
-        String fileName = extractFileName(path);
-        int dotIndex = fileName.lastIndexOf('.');
-        return (dotIndex >= 0 && dotIndex < fileName.length() - 1) ? fileName.substring(dotIndex + 1) : "";
-    }
-
-    private List<String> splitTags(String tags) {
-        if (tags == null || tags.isBlank()) {
-            return List.of();
-        }
-
-        return Arrays.stream(tags.split(","))
-                .map(String::trim)
-                .filter(tag -> !tag.isEmpty())
-                .toList();
     }
 
     /** Metadata of one file; files that are only extracted (not indexed) come back without summary/tags. */
@@ -196,7 +253,7 @@ public class RetrievalService {
             return Optional.of(entityToDto(metadata));
         }
         return Optional.ofNullable(extractionRepository.findById(path))
-                .map(e -> new FileMetadataDto(extractFileName(e.sourcePath), e.sourcePath, e.sourceLastModified,
+                .map(e -> new FileMetadataDto(FileNames.of(e.sourcePath), e.sourcePath, e.sourceLastModified,
                         null, null, null));
     }
 
@@ -209,26 +266,12 @@ public class RetrievalService {
     private FileMetadataDto entityToDto(FileMetadata fileMetadata) {
         String path = fileMetadata.getPath();
         return new FileMetadataDto(
-                extractFileName(path),
+                FileNames.of(path),
                 path,
                 fileMetadata.getLastModified(),
                 fileMetadata.getSummary(),
                 fileMetadata.getTags(),
                 fileMetadata.getRelations()
         );
-    }
-
-    private String extractFileName(String path) {
-        if (path == null || path.isBlank()) {
-            return "";
-        }
-
-        try {
-            Path filePath = Path.of(path);
-            Path fileName = filePath.getFileName();
-            return fileName != null ? fileName.toString() : path;
-        } catch (InvalidPathException ignored) {
-            return path;
-        }
     }
 }

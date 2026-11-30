@@ -41,10 +41,10 @@
 │  - FilesResource, ExtractionResource (REST endpoints)       │
 │  - FileWatcherService (monitors folder)                     │
 │  - Extraction stage (vision OCR -> .quanta.txt + DB text)   │
-│  - EmbeddingService (creates embeddings)                    │
-│  - SummarizerService (generates summaries)                  │
-│  - TagAndRelationService (extracts tags/relations)          │
-│  - RetrievalService (semantic search)                       │
+│  - IndexingService (summary, tags, chunked embeddings)      │
+│  - DocumentAnalysisService (LLM: summary/tags/relations)    │
+│  - EmbeddingService (chunk index in pgvector)               │
+│  - RetrievalService (hybrid search), ChatService (RAG chat) │
 └────────────┬──────────────────────┬─────────────────────────┘
              │                      │
 ┌────────────▼──────────┐  ┌────────▼────────────┐
@@ -69,9 +69,11 @@ ai-file-search/
 │   │   │   └── TagCount.java
 │   │   ├── services/          # Business logic
 │   │   │   ├── FileWatcherService.java
-│   │   │   ├── EmbeddingService.java
-│   │   │   ├── SummarizerService.java
-│   │   │   ├── TagAndRelationService.java
+│   │   │   ├── EmbeddingService.java   # chunk index (embedding_chunks)
+│   │   │   ├── Chunker.java            # text -> overlapping chunks with page numbers
+│   │   │   ├── IndexingService.java
+│   │   │   ├── DocumentAnalysisService.java  # structured output: summary, tags, relations
+│   │   │   ├── ChatService.java
 │   │   │   ├── RetrievalService.java
 │   │   │   └── TextExtractorService.java
 │   │   ├── storage/           # Database entities
@@ -124,9 +126,9 @@ OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /searchFiles?prompt=` | Hybrid search: exact full-text hits on the extracted text first, then vector + summary/tags/path keyword hits fused with Reciprocal Rank Fusion → `FileMetadataDto[]` (`name`, `path`, `lastModified` epoch ms, `summary`, `tags`, `relations`; tags/relations comma-separated). Optional `extension`, `modifiedAfter`, `modifiedBefore` (epoch ms), `tag`, `topK` |
+| `GET /searchFiles?prompt=` | Hybrid search, at most `topK` (default 10) files: exact full-text hits on the extracted text first (excerpt with `<mark>` highlights), then vector hits (best chunk per file, similarity ≥ `quanta.search.min-score`) + summary/tags/path keyword hits fused with Reciprocal Rank Fusion → `FileMetadataDto[]` (`name`, `path`, `lastModified` epoch ms, `summary`, `tags`, `relations`; tags/relations comma-separated; plus `snippet`, `page`, `score` of the best matching passage, each null if unknown). Optional `extension`, `modifiedAfter`, `modifiedBefore` (epoch ms), `tag`, `topK`; filters narrow the vector candidates inside the query (path restriction) |
 | `GET /searchFullText?q=` | Ranked Postgres full-text search only (German + English); same filter params |
-| `POST /chat` | `{messages: [{role, content}]}` → `{answer, sources: [{name, path}]}`; answers from the summaries of the most similar files |
+| `POST /chat` | `{messages: [{role, content}]}` → `{answer, sources: [{name, path, page}]}`; hybrid retrieval (vector chunks + full-text hits), the top chunks (text, file, page) go into the system prompt within `quanta.chat.context-chars`, only the last `quanta.chat.max-history-messages` messages are sent; `sources` are only the files whose chunks were used |
 | `GET /searchByTag?tag=` | Files carrying the tag (case-insensitive) |
 | `GET /tags` | All tags with file counts `[{tag, count}]`, most used first |
 | `GET /files/metadata?path=` | One `FileMetadataDto` (also for extracted-but-not-indexed files); 404 if unknown |
@@ -134,6 +136,7 @@ OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 | `POST /updateTags?path=` | Body `text/plain` comma-separated tags; 404 if the file has no metadata row yet |
 | `POST /extraction/run` | Start an extraction run: 202, or 409 with a plain-text reason (already running / disabled) |
 | `GET /extraction/status` | `{enabled, running, currentFile, done, total, startedAt, counts{DONE,FAILED,UNSUPPORTED,SKIPPED,CONFLICT}}` |
+| `POST /indexing/run?force=false` | Starts an indexing run in the background (202; 409 if one is running or indexing is disabled). `force=true` indexes every file again (after changing models or prompts) |
 | `GET /indexing/status` | `{enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult}` of the indexing stage, which runs after every extraction run |
 | `GET /extraction/files?status=FAILED,CONFLICT&limit=200` | Extraction rows with these statuses (no text), newest first |
 | `GET /extraction/file?path=` | One extraction row incl. `text`, `method`, `model`, `pageCount`, `outputPath`, `error`; 404 if unknown |
@@ -195,6 +198,10 @@ Key settings:
 - Ollama base URL
 - File watch directory path
 - Logging levels
+- Models: chat + indexing `qwen3-vl:4b-instruct` (`num-ctx=8192`; the named model `indexing` runs at temperature 0), embeddings `qwen3-embedding:0.6b`
+- `quanta.search.min-score` (0.66, calibrated for qwen3-embedding:0.6b on the demo files), `quanta.search.default-top-k`
+- `quanta.indexing.chunk-chars` / `chunk-overlap-chars` / `analysis-max-chars`; `quanta.chat.max-chunks` / `context-chars` / `max-history-messages`
+- `quanta.embedding.query-instruction-enabled` (qwen3-embedding wants `Instruct: ...\nQuery: ` before queries; off for OpenAI)
 
 ### UI Configuration
 None. The UI calls the API on the same origin with relative URLs, so no API base URL and no CORS settings are needed.
@@ -216,7 +223,7 @@ Services configured:
 One row per source file (extraction stage); see the Extraction Stage section and `docs/extraction-spec.md`. Statuses: `DONE`, `FAILED`, `UNSUPPORTED`, `SKIPPED`, `CONFLICT`.
 
 ### Table: `file_metadata`
-Stores file information and embeddings.
+Stores file information (summary, tags, relations, hashes, `index_version`). Embeddings are not stored here but in table `embedding_chunks` (below).
 
 **Key Columns**:
 - `id` (bigserial): Primary key
@@ -226,7 +233,6 @@ Stores file information and embeddings.
 - `summary` (text): AI-generated summary
 - `tags` (text): Comma-separated tags
 - `relations` (text): Related topics/entities
-- `embedding` (vector): pgvector embedding
 - `size` (bigint): File size in bytes
 - `last_modified` (timestamp): Last modification time
 
@@ -259,10 +265,13 @@ Full functional spec and design decisions: [`docs/frontend-functional-spec.md`](
 2. Add Apache Tika dependency if needed (already included)
 3. Test with sample file in `resources/demo-files/`
 
+### Table: `embedding_chunks`
+pgvector store of `EmbeddingService`: one row per chunk (~3,000 chars with 300 overlap) with `embedding`, `text` (chunk text) and JSON `metadata` `{path, chunk, page}` (`page` only for paged documents, taken from the `<!-- page N -->` markers). All chunks of a file are replaced with a metadata-filter delete on `path` when it is re-indexed, renamed or deleted. The old one-vector-per-file table `embeddings` is dropped at startup.
+
 ### Modifying Search Algorithm
-1. Edit `RetrievalService.java`
-2. Adjust embedding similarity threshold
-3. Modify query preprocessing in Langchain4j integration
+1. Edit `RetrievalService.java` (fusion, tiers) or `EmbeddingService.java` (chunk search)
+2. Re-calibrate `quanta.search.min-score` when changing the embedding model: query some relevant and some unrelated phrases (e.g. "banana smoothie recipe") against `/searchFiles` and pick a value between the highest unrelated and the lowest relevant `score`
+3. Changing prompts, chunking or models: bump `IndexingService.INDEX_VERSION` (re-indexes automatically) or call `POST /indexing/run?force=true`
 
 ### Adding New UI Functionality
 1. Add the function to `docs/frontend-functional-spec.md`
@@ -294,7 +303,7 @@ Full functional spec and design decisions: [`docs/frontend-functional-spec.md`](
 
 ### Ollama model errors
 - Check available models: `docker exec ollama-quanta ollama list`
-- Pull required model: `docker exec ollama-quanta ollama pull llama3.2`
+- Pull required model: `docker exec ollama-quanta ollama pull qwen3-vl:4b-instruct`
 - Review Ollama logs: `docker logs ollama-quanta`
 
 ---
