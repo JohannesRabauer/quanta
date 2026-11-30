@@ -1,16 +1,16 @@
 package dev.rabauer.quanta.backend.extraction;
 
 import dev.rabauer.quanta.backend.jooq.tables.records.ExtractionRecord;
+import dev.rabauer.quanta.backend.storage.PgTextSearch;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Records;
 import org.jooq.impl.DSL;
 
 import java.nio.charset.StandardCharsets;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
@@ -30,12 +30,12 @@ public class ExtractionRepository {
         return record == null ? null : toEntity(record);
     }
 
+    /** Reference projection of every row (no text, but its hash); explicit columns keep the large text out. */
     public List<ExtractionRef> listRefs() {
         return dsl.select(EXTRACTION.SOURCE_PATH, EXTRACTION.CONTENT_SHA256, EXTRACTION.STATUS,
                         EXTRACTION.OUTPUT_PATH, EXTRACTION.TEXT_SHA256)
                 .from(EXTRACTION)
-                .fetch(r -> new ExtractionRef(r.value1(), r.value2(), ExtractionStatus.valueOf(r.value3()),
-                        r.value4(), r.value5()));
+                .fetch(Records.mapping(ExtractionRef::new));
     }
 
     /** Rows with one of the given statuses (newest extraction first), without their text. */
@@ -46,11 +46,10 @@ public class ExtractionRepository {
         return dsl.select(EXTRACTION.SOURCE_PATH, EXTRACTION.RELATIVE_PATH, EXTRACTION.STATUS, EXTRACTION.ERROR,
                         EXTRACTION.METHOD, EXTRACTION.EXTRACTED_AT)
                 .from(EXTRACTION)
-                .where(EXTRACTION.STATUS.in(statuses.stream().map(Enum::name).toList()))
+                .where(EXTRACTION.STATUS.in(statuses))
                 .orderBy(EXTRACTION.EXTRACTED_AT.desc().nullsLast(), EXTRACTION.SOURCE_PATH)
                 .limit(limit)
-                .fetch(r -> new ExtractionListItem(r.value1(), r.value2(), ExtractionStatus.valueOf(r.value3()),
-                        r.value4(), r.value5(), r.value6() == null ? null : r.value6().toInstant()));
+                .fetch(Records.mapping(ExtractionListItem::new));
     }
 
     public Map<ExtractionStatus, Long> countByStatus() {
@@ -59,29 +58,20 @@ public class ExtractionRepository {
             counts.put(status, 0L);
         }
         dsl.select(EXTRACTION.STATUS, DSL.count()).from(EXTRACTION).groupBy(EXTRACTION.STATUS)
-                .forEach(r -> counts.put(ExtractionStatus.valueOf(r.value1()), r.value2().longValue()));
+                .forEach(r -> counts.put(r.value1(), r.value2().longValue()));
         return counts;
-    }
-
-    /** The tsvector expression of the GIN index {@code extraction_text_fts} (V1 migration); keep both identical. */
-    static Field<Object> tsvector() {
-        return DSL.field("(to_tsvector('german', coalesce({0}, '')) || to_tsvector('english', coalesce({0}, '')))",
-                EXTRACTION.TEXT);
-    }
-
-    static Field<Object> tsquery(String query) {
-        return DSL.field("(plainto_tsquery('german', {0}) || plainto_tsquery('english', {0}))", DSL.val(query));
     }
 
     /** Ranked full-text search over the extracted text (same expression as the GIN index). */
     public List<FullTextHit> searchFullText(String query, int limit) {
-        Field<Object> rank = DSL.field("ts_rank({0}, {1})", tsvector(), tsquery(query));
+        Field<Object> vector = PgTextSearch.vector(PgTextSearch.orEmpty(EXTRACTION.TEXT));
+        Field<Object> tsquery = PgTextSearch.query(query);
         return dsl.select(EXTRACTION.SOURCE_PATH, EXTRACTION.SOURCE_LAST_MODIFIED)
                 .from(EXTRACTION)
-                .where(DSL.condition("{0} @@ {1}", tsvector(), tsquery(query)))
-                .orderBy(rank.desc(), EXTRACTION.SOURCE_PATH)
+                .where(PgTextSearch.matches(vector, tsquery))
+                .orderBy(PgTextSearch.rank(vector, tsquery).desc(), EXTRACTION.SOURCE_PATH)
                 .limit(limit)
-                .fetch(r -> new FullTextHit(r.value1(), r.value2()));
+                .fetch(Records.mapping(FullTextHit::new));
     }
 
     /** SHA-256 of the extracted text; keeps {@code text_sha256} in step with {@code text} on every save. */
@@ -124,10 +114,10 @@ public class ExtractionRepository {
         r.setOutputPath(e.outputPath);
         r.setMethod(e.method);
         r.setModel(e.model);
-        r.setStatus(e.status == null ? null : e.status.name());
+        r.setStatus(e.status);
         r.setError(e.error);
         r.setPageCount(e.pageCount);
-        r.setExtractedAt(e.extractedAt == null ? null : OffsetDateTime.ofInstant(e.extractedAt, ZoneOffset.UTC));
+        r.setExtractedAt(e.extractedAt);
         r.setWrittenSha256(e.writtenSha256);
         r.setText(e.text);
         r.setTextSha256(e.textSha256);
@@ -143,10 +133,10 @@ public class ExtractionRepository {
         e.outputPath = r.getOutputPath();
         e.method = r.getMethod();
         e.model = r.getModel();
-        e.status = ExtractionStatus.valueOf(r.getStatus());
+        e.status = r.getStatus();
         e.error = r.getError();
         e.pageCount = r.getPageCount();
-        e.extractedAt = r.getExtractedAt() == null ? null : r.getExtractedAt().toInstant();
+        e.extractedAt = r.getExtractedAt();
         e.writtenSha256 = r.getWrittenSha256();
         e.text = r.getText();
         e.textSha256 = r.getTextSha256();

@@ -5,7 +5,6 @@ import jakarta.inject.Inject;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Table;
-import org.jooq.impl.DSL;
 
 import java.util.List;
 
@@ -32,26 +31,21 @@ public class FullTextSearchRepository {
         if (query == null || query.isBlank() || limit <= 0) {
             return List.of();
         }
-        Field<Object> tsvector = DSL.field(
-                "(to_tsvector('german', coalesce({0}, '')) || to_tsvector('english', coalesce({0}, '')))",
-                EXTRACTION.TEXT);
-        Field<Object> tsquery = DSL.field(
-                "(plainto_tsquery('german', {0}) || plainto_tsquery('english', {0}))", DSL.val(query));
-        Field<Double> rank = DSL.field("ts_rank({0}, {1})", Double.class, tsvector, tsquery);
+        Field<Object> vector = PgTextSearch.vector(PgTextSearch.orEmpty(EXTRACTION.TEXT));
+        Field<Object> tsquery = PgTextSearch.query(query);
+        Field<Double> rank = PgTextSearch.rank(vector, tsquery);
 
         // Excerpts are computed only for the ranked, limited rows (ts_headline is expensive on long texts).
         Table<?> ranked = dsl.select(EXTRACTION.SOURCE_PATH, EXTRACTION.SOURCE_LAST_MODIFIED, EXTRACTION.TEXT,
                         rank.as("rank"))
                 .from(EXTRACTION)
-                .where(DSL.condition("{0} @@ {1}", tsvector, tsquery))
+                .where(PgTextSearch.matches(vector, tsquery))
                 .orderBy(rank.desc(), EXTRACTION.SOURCE_PATH)
                 .limit(limit)
                 .asTable("t");
         Field<String> path = ranked.field(EXTRACTION.SOURCE_PATH);
         Field<Double> rankCol = ranked.field("rank", Double.class);
-        Field<String> headline = DSL.field(
-                "ts_headline('simple', {0}, plainto_tsquery('simple', {1}), {2})", String.class,
-                ranked.field(EXTRACTION.TEXT), DSL.val(query), DSL.val(HEADLINE_OPTIONS));
+        Field<String> headline = PgTextSearch.headline(ranked.field(EXTRACTION.TEXT), query, HEADLINE_OPTIONS);
 
         return dsl.select(path, ranked.field(EXTRACTION.SOURCE_LAST_MODIFIED), rankCol, headline)
                 .from(ranked)

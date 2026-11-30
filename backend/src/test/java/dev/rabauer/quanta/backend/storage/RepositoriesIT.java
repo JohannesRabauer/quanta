@@ -261,6 +261,28 @@ class RepositoriesIT {
         assertEquals(3, metadata.listAll().size());
     }
 
+    // ------------------------------------------------------------ configuration / plans
+
+    @Test
+    void dslContextUsesTheConfiguredSettings() {
+        assertEquals(org.jooq.SQLDialect.POSTGRES, dsl.dialect());
+        assertFalse(dsl.settings().isRenderSchema());
+        assertEquals("select extraction.source_path from extraction",
+                dsl.select(EXTRACTION.SOURCE_PATH).from(EXTRACTION).getSQL());
+    }
+
+    @Test
+    void fullTextQueryCanUseTheGinIndex() {
+        extractions.save(extraction("/a.txt", "some text"));
+        org.jooq.Field<Object> vector = PgTextSearch.vector(PgTextSearch.orEmpty(EXTRACTION.TEXT));
+        String plan = QuarkusTransaction.requiringNew().call(() -> {
+            dsl.execute("set local enable_seqscan = off");
+            return dsl.explain(dsl.select(EXTRACTION.SOURCE_PATH).from(EXTRACTION)
+                    .where(PgTextSearch.matches(vector, PgTextSearch.query("text")))).plan();
+        });
+        assertTrue(plan.contains("extraction_text_fts"), plan);
+    }
+
     // ------------------------------------------------------------ transactions
 
     @Test

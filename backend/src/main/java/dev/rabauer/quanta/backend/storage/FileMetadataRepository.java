@@ -126,13 +126,8 @@ public class FileMetadataRepository {
 
     /** Document searched by the keyword side of hybrid search: summary, tags and path. */
     private static Field<Object> keywordVector() {
-        String doc = "(coalesce({0}, '') || ' ' || coalesce({1}, '') || ' ' || {2})";
-        return DSL.field("(to_tsvector('german', " + doc + ") || to_tsvector('english', " + doc + "))",
-                FILE_METADATA.SUMMARY, FILE_METADATA.TAGS, FILE_METADATA.PATH);
-    }
-
-    private static Field<Object> keywordQuery(String query) {
-        return DSL.field("(plainto_tsquery('german', {0}) || plainto_tsquery('english', {0}))", DSL.val(query));
+        return PgTextSearch.vector(DSL.concat(PgTextSearch.orEmpty(FILE_METADATA.SUMMARY), DSL.inline(" "),
+                PgTextSearch.orEmpty(FILE_METADATA.TAGS), DSL.inline(" "), FILE_METADATA.PATH));
     }
 
     /**
@@ -146,10 +141,11 @@ public class FileMetadataRepository {
         if (normalizedQuery == null || limit <= 0) {
             return List.of();
         }
-        Field<Object> rank = DSL.field("ts_rank({0}, {1})", keywordVector(), keywordQuery(normalizedQuery));
+        Field<Object> vector = keywordVector();
+        Field<Object> tsquery = PgTextSearch.query(normalizedQuery);
         return dsl.select(FILE_METADATA.PATH).from(FILE_METADATA)
-                .where(DSL.condition("{0} @@ {1}", keywordVector(), keywordQuery(normalizedQuery)))
-                .orderBy(rank.desc())
+                .where(PgTextSearch.matches(vector, tsquery))
+                .orderBy(PgTextSearch.rank(vector, tsquery).desc())
                 .limit(limit)
                 .fetch(FILE_METADATA.PATH);
     }

@@ -19,6 +19,11 @@
         <quarkus-langchain4j.version>1.10.0</quarkus-langchain4j.version>
         <quarkus-jooq.version>2.2.0</quarkus-jooq.version>
         <jooq.version>3.20.3</jooq.version>
+        <!-- Flyway used by the codegen plugin only (the plugin needs the 9.x API); the app uses Quarkus' Flyway -->
+        <flyway.codegen.version>9.22.3</flyway.codegen.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
+        <postgresql.driver.version>42.7.8</postgresql.driver.version>
+        <jooq.codegen.skip>false</jooq.codegen.skip>
         <tika.version>3.3.1</tika.version>
         <pdfbox.version>3.0.7</pdfbox.version>
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
@@ -149,7 +154,7 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>postgresql</artifactId>
-            <version>1.21.4</version>
+            <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -171,64 +176,124 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Generates the jOOQ classes (dev.rabauer.quanta.backend.jooq) from the Flyway scripts: jOOQ's DDLDatabase
-                 replays db/migration/*.sql in an in-memory H2, so no running database / Docker is needed at build time. -->
+            <!-- The generated jOOQ classes are committed in src/main/jooq-generated (the Docker build has no Docker
+                 daemon, so it cannot run Testcontainers). They are compiled from there. -->
             <plugin>
-                <groupId>org.jooq</groupId>
-                <artifactId>jooq-codegen-maven</artifactId>
-                <version>${jooq.version}</version>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.1</version>
                 <executions>
                     <execution>
-                        <id>jooq-codegen</id>
+                        <id>add-jooq-generated-sources</id>
                         <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>src/main/jooq-generated</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- jOOQ codegen against a real pgvector Postgres (Testcontainers) migrated by Flyway.
+                 - default build: execution "jooq-check" generates into target/jooq-check before the integration
+                   tests; GeneratedJooqUpToDateIT fails if that differs from the committed sources.
+                 - profile jooq-regenerate: execution "jooq-regenerate" overwrites src/main/jooq-generated.
+                 Needs Docker; -Djooq.codegen.skip=true skips both (the check test is then skipped as well). -->
+            <plugin>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-jooq-codegen-maven-plugin</artifactId>
+                <version>0.0.4</version>
+                <dependencies>
+                    <!-- the plugin ships jOOQ 3.18 / Flyway 9.16 / Testcontainers 1.19: use newer jOOQ/TC/driver; Flyway stays on 9.x (the plugin calls 9.x-only classes) -->
+                    <dependency>
+                        <groupId>org.jooq</groupId>
+                        <artifactId>jooq-codegen</artifactId>
+                        <version>${jooq.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-core</artifactId>
+                        <version>${flyway.codegen.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.testcontainers</groupId>
+                        <artifactId>testcontainers</artifactId>
+                        <version>${testcontainers.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.testcontainers</groupId>
+                        <artifactId>jdbc</artifactId>
+                        <version>${testcontainers.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.testcontainers</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>${testcontainers.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.postgresql</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>${postgresql.driver.version}</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>jooq-check</id>
+                        <phase>pre-integration-test</phase>
                         <goals>
                             <goal>generate</goal>
                         </goals>
                     </execution>
                 </executions>
-                <dependencies>
-                    <dependency>
-                        <groupId>org.jooq</groupId>
-                        <artifactId>jooq-meta-extensions</artifactId>
-                        <version>${jooq.version}</version>
-                    </dependency>
-                </dependencies>
                 <configuration>
-                    <generator>
-                        <database>
-                            <name>org.jooq.meta.extensions.ddl.DDLDatabase</name>
-                            <includes>.*</includes>
-                            <excludes>flyway_schema_history</excludes>
-                            <inputSchema>PUBLIC</inputSchema>
-                            <properties>
-                                <property>
-                                    <key>scripts</key>
-                                    <value>src/main/resources/db/migration/*.sql</value>
-                                </property>
-                                <property>
-                                    <key>sort</key>
-                                    <value>semantic</value>
-                                </property>
-                                <property>
-                                    <key>unqualifiedSchema</key>
-                                    <value>none</value>
-                                </property>
-                                <property>
-                                    <key>defaultNameCase</key>
-                                    <value>lower</value>
-                                </property>
-                            </properties>
-                        </database>
-                        <generate>
-                            <deprecated>false</deprecated>
-                            <pojos>false</pojos>
-                            <daos>false</daos>
-                        </generate>
-                        <target>
-                            <packageName>dev.rabauer.quanta.backend.jooq</packageName>
-                            <directory>target/generated-sources/jooq</directory>
-                        </target>
-                    </generator>
+                    <skip>${jooq.codegen.skip}</skip>
+                    <database>
+                        <type>POSTGRES</type>
+                        <containerImage>pgvector/pgvector:0.8.7-pg17-trixie</containerImage>
+                    </database>
+                    <flyway>
+                        <locations>filesystem:src/main/resources/db/migration</locations>
+                    </flyway>
+                    <jooq>
+                        <generator>
+                            <database>
+                                <includes>.*</includes>
+                                <!-- embedding_chunks (vector column) belongs to the pgvector store, not to jOOQ -->
+                                <excludes>flyway_schema_history | embedding_chunks</excludes>
+                                <inputSchema>public</inputSchema>
+                                <forcedTypes>
+                                    <forcedType>
+                                        <userType>dev.rabauer.quanta.backend.extraction.ExtractionStatus</userType>
+                                        <enumConverter>true</enumConverter>
+                                        <includeExpression>.*\.extraction\.status</includeExpression>
+                                        <includeTypes>.*</includeTypes>
+                                    </forcedType>
+                                    <forcedType>
+                                        <name>INSTANT</name>
+                                        <includeTypes>(?i:timestamp(\(\d+\))? with time zone|timestamptz)</includeTypes>
+                                    </forcedType>
+                                </forcedTypes>
+                            </database>
+                            <generate>
+                                <records>true</records>
+                                <pojos>false</pojos>
+                                <daos>false</daos>
+                                <javaTimeTypes>true</javaTimeTypes>
+                                <fluentSetters>true</fluentSetters>
+                                <deprecated>false</deprecated>
+                                <generatedAnnotation>false</generatedAnnotation>
+                                <jpaAnnotations>false</jpaAnnotations>
+                                <validationAnnotations>false</validationAnnotations>
+                            </generate>
+                            <target>
+                                <packageName>dev.rabauer.quanta.backend.jooq</packageName>
+                                <directory>target/jooq-check</directory>
+                            </target>
+                        </generator>
+                    </jooq>
                 </configuration>
             </plugin>
             <plugin>
@@ -272,6 +337,36 @@
     </build>
 
     <profiles>
+        <profile>
+            <!-- ./mvnw -Pjooq-regenerate generate-sources : rewrites the committed jOOQ sources (needs Docker) -->
+            <id>jooq-regenerate</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.testcontainers</groupId>
+                        <artifactId>testcontainers-jooq-codegen-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jooq-regenerate</id>
+                                <phase>generate-sources</phase>
+                                <goals>
+                                    <goal>generate</goal>
+                                </goals>
+                                <configuration>
+                                    <jooq>
+                                        <generator>
+                                            <target>
+                                                <directory>src/main/jooq-generated</directory>
+                                            </target>
+                                        </generator>
+                                    </jooq>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>native</id>
             <activation>
