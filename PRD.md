@@ -14,7 +14,7 @@ The current search UI returns a ranked list of files but requires the user to op
 - Let users ask questions in natural language and receive a synthesized answer.
 - Ground every answer in the indexed file collection and cite the source files.
 - Support multi-turn conversations so follow-up questions can reference prior context.
-- Integrate seamlessly into the existing Next.js frontend without disrupting the search page.
+- Integrate seamlessly into the existing built-in web UI without disrupting the search page.
 
 ## Non-Goals
 - Replacing the existing semantic search page.
@@ -22,7 +22,7 @@ The current search UI returns a ranked list of files but requires the user to op
 - Cloud LLM dependencies — must stay local-first (Ollama-compatible).
 
 ## User Stories
-1. As a user, I can navigate to `/chat` and type a natural language question.
+1. As a user, I can open the Ask tab and type a natural language question.
 2. As a user, I receive a prose answer synthesized from my indexed files.
 3. As a user, I see which files were used to generate the answer (citations).
 4. As a user, I can ask follow-up questions that build on the previous exchange.
@@ -30,8 +30,8 @@ The current search UI returns a ranked list of files but requires the user to op
 6. As a user, I see a clear error message if the request fails.
 
 ## Functional Requirements
-1. New `/chat` route in the Next.js frontend.
-2. Navigation link between the search page and the chat page.
+1. New chat view in the built-in web UI (the **Ask** tab, `/?view=ask`; originally specified as a `/chat` route).
+2. Navigation link between the search page and the Ask tab.
 3. Chat UI: scrollable message history, user input field, send button.
 4. Each assistant message includes a citations section listing source file names and paths.
 5. Conversation history is sent with each request to enable multi-turn context.
@@ -43,7 +43,7 @@ The current search UI returns a ranked list of files but requires the user to op
 ## Acceptance Criteria
 
 **AC1 — Grounded answer with citations**
-Given at least one relevant file is indexed, when the user submits a natural language question on `/chat`, then the UI displays a prose answer and a citations section listing the name and path of every source file used to generate that answer.
+Given at least one relevant file is indexed, when the user submits a natural language question in the Ask tab, then the UI displays a prose answer and a citations section listing the name and path of every source file used to generate that answer.
 
 **AC2 — Multi-turn conversation**
 Given an active chat session, when the user sends a follow-up question that references a previous exchange (e.g. "Can you elaborate on that?"), then the answer is contextually coherent with the prior messages, and the full conversation history remains visible in the scrollable message thread.
@@ -53,7 +53,7 @@ Given a chat request is in flight, the UI shows a visible loading indicator and 
 
 ## Architecture Change
 ```
-User → /chat page → POST /chat → ChatResource
+User → Ask tab → POST /chat → ChatResource
                                      ↓
                               RetrievalService (vector search)
                                      ↓
