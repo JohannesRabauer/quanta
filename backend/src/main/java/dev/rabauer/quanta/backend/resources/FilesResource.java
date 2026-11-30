@@ -27,6 +27,13 @@ public class FilesResource {
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
+    @Path("/searchFullText")
+    public List<FileMetadataDto> searchFullText(@QueryParam("q") String q) {
+        return retrievalService.findFilesFullText(requireNonBlank(q, "q"));
+    }
+
+    @GET
+    @Produces(MediaType.APPLICATION_JSON)
     @Path("/searchByTag")
     public List<FileMetadataDto> searchByTag(@QueryParam("tag") String tag) {
         return retrievalService.findFilesByTag(requireNonBlank(tag, "tag"));

@@ -10,6 +10,7 @@
 
 ### Key Features
 - **File Watching**: Automatically monitors a configured folder for new/changed files
+- **Two-stage pipeline (extract → index)**: Stage 1 *extraction* turns every file into `<name>.<ext>.quanta.txt` (Markdown; images/scanned PDFs via a local Ollama vision model `qwen3-vl:4b-instruct`, PDF text layer, Tika for office/text) and stores the text in the `extraction` table. Stage 2 *indexing* creates summary, tags and embeddings from the extracted text. Spec: [`docs/extraction-spec.md`](docs/extraction-spec.md) (read it before touching this code).
 - **Smart Ingestion**: Chunks documents, computes embeddings, stores vectors + metadata
 - **Semantic Search**: Natural language search powered by local LLM (Ollama)
 - **Local-First**: No cloud dependencies - runs entirely on local infrastructure
@@ -39,6 +40,7 @@
 │                  Backend (Quarkus + Langchain4j)            │
 │  - FilesResource (REST endpoints)                           │
 │  - FileWatcherService (monitors folder)                     │
+│  - Extraction stage (vision OCR -> .quanta.txt + DB text)   │
 │  - EmbeddingService (creates embeddings)                    │
 │  - SummarizerService (generates summaries)                  │
 │  - TagAndRelationService (extracts tags/relations)          │
@@ -120,6 +122,18 @@ ai-file-search/
 ├── README.md                 # Project documentation
 └── agent.md                  # This file
 ```
+
+---
+
+## 🧾 Extraction Stage (summary)
+
+Full spec: `docs/extraction-spec.md`. Key points:
+- Pipeline `extract → index`; each stage toggled by `quanta.extraction.enabled` / `quanta.indexing.enabled`. The vision model does not fit the 6 GB GPU together with the chat/embedding models, so extraction runs over all pending files (newest first, resumable per file), then indexing.
+- Output `MIRROR` (default, `quanta.extraction.mirror-path`, documents mount read-only) or `SIDECAR` (next to originals, needs rw mount). Docker host paths: `QUANTA_DOCUMENTS_PATH`, `QUANTA_EXTRACTED_PATH`.
+- `.quanta.txt` has front matter (`quanta-source`, `quanta-source-sha256`, ...) and `<!-- page N -->` markers. Never overwrite/delete a `.quanta.txt` without Quanta front matter; manually edited files (hash differs from `written_sha256`) are never overwritten and their text is used for DB/indexing; source + manual edit changed → status `CONFLICT`.
+- Table `extraction` (PK `source_path`; `content_sha256`, `output_path`, `method`, `model`, `status`, `text`, `written_sha256`, ...) with a German+English GIN full-text index; `file_metadata.content_sha256` links indexing to hashes.
+- Named langchain4j model `vision` (Ollama `qwen3-vl:4b-instruct`, OpenAI `gpt-4o-mini`); Ollama runs with `OLLAMA_MAX_LOADED_MODELS=2` (chat + embedding alternate during indexing; Ollama evicts by VRAM), no preloading; vision model gets `num-ctx=8192`, `num-predict=4096`.
+- Endpoints: `POST /extraction/run`, `GET /extraction/status`, `GET /searchFullText?q=`; `GET /searchFiles` is hybrid (full-text first, then semantic).
 
 ---
 
@@ -265,6 +279,9 @@ Services configured:
 
 ## 🗄️ Database Schema
 
+### Table: `extraction`
+One row per source file (extraction stage); see the Extraction Stage section and `docs/extraction-spec.md`. Statuses: `DONE`, `FAILED`, `UNSUPPORTED`, `SKIPPED`, `CONFLICT`.
+
 ### Table: `file_metadata`
 Stores file information and embeddings.
 
@@ -315,7 +332,7 @@ The UI was recently modernized with:
 ## 📝 Common Development Tasks
 
 ### Adding a New File Format
-1. Update `TextExtractorService.java` to handle the new format
+1. Update the extraction stage (`TextExtractorService.java` / extraction services) to handle the new format and update the type table in `docs/extraction-spec.md`
 2. Add Apache Tika dependency if needed (already included)
 3. Test with sample file in `resources/demo-files/`
 

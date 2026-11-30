@@ -19,6 +19,17 @@ export async function searchFiles(query: string): Promise<FileMetadata[]> {
   return response.json();
 }
 
+export async function searchFullText(query: string): Promise<FileMetadata[]> {
+  const response = await fetch(
+    `${API_BASE_URL}/searchFullText?q=${encodeURIComponent(query)}`,
+    { cache: "no-store" }
+  );
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Full-text search failed"));
+  }
+  return response.json();
+}
+
 export async function searchByTag(tag: string): Promise<FileMetadata[]> {
   const response = await fetch(
     `${API_BASE_URL}/searchByTag?tag=${encodeURIComponent(tag)}`,

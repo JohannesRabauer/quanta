@@ -8,7 +8,10 @@ services:
       - ./ollama/data:/root/.ollama
       - ./ollama/init:/init
     environment:
-      - OLLAMA_KEEP_ALIVE=-1
+      # Two models may stay resident (chat + embedding alternate per file during indexing; avoids reload thrashing).
+      # Ollama still evicts by VRAM itself; extraction only uses the vision model.
+      - OLLAMA_MAX_LOADED_MODELS=2
+      - OLLAMA_KEEP_ALIVE=5m
     deploy:
       resources:
         reservations:
@@ -24,3 +27,5 @@ services:
         condition: service_started
     environment:
       - QUARKUS_LANGCHAIN4J_OLLAMA_BASE-URL=http://ollama-quanta:11434
+      - QUARKUS_LANGCHAIN4J_OLLAMA_VISION_BASE_URL=http://ollama-quanta:11434
+      - QUARKUS_LANGCHAIN4J_OLLAMA_VISION_CHAT_MODEL_MODEL_NAME=qwen3-vl:4b-instruct

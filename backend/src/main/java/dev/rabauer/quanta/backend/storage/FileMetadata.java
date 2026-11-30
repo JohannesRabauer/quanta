@@ -23,6 +23,13 @@ public class FileMetadata extends PanacheEntityBase {
     @Column(name = "vector_uuid")
     private String vectorUUID;
 
+    @Column(name = "content_sha256", length = 64)
+    private String contentSha256;
+
+    /** SHA-256 of the extraction text this row was indexed from (null for rows indexed by older versions). */
+    @Column(name = "indexed_text_sha256", length = 64)
+    private String indexedTextSha256;
+
     @Column(name = "summary", columnDefinition = "TEXT")
     private String summary;
 
@@ -78,6 +85,22 @@ public class FileMetadata extends PanacheEntityBase {
 
     public void setVectorUUID(String vectorUUID) {
         this.vectorUUID = vectorUUID;
+    }
+
+    public String getContentSha256() {
+        return contentSha256;
+    }
+
+    public void setContentSha256(String contentSha256) {
+        this.contentSha256 = contentSha256;
+    }
+
+    public String getIndexedTextSha256() {
+        return indexedTextSha256;
+    }
+
+    public void setIndexedTextSha256(String indexedTextSha256) {
+        this.indexedTextSha256 = indexedTextSha256;
     }
 
     public String getTags() {

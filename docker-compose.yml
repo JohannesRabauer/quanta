@@ -35,10 +35,16 @@ services:
       - QUARKUS_LANGCHAIN4J_LOG-REQUESTS=false
       - QUARKUS_LANGCHAIN4J_LOG-RESPONSES=false
       - QUANTA_FILESYSTEM_PATH=/app/resources/demo-files
+      - QUANTA_EXTRACTION_OUTPUT_MODE=MIRROR
+      - QUANTA_EXTRACTION_MIRROR_PATH=/app/extracted
     ports:
       - "8080:8080"
     volumes:
-      - ./resources/demo-files:/app/resources/demo-files
+      # Documents are mounted read-only (MIRROR mode). SIDECAR mode writes .quanta.txt next to
+      # the originals and therefore needs this mount WITHOUT ":ro".
+      - ${QUANTA_DOCUMENTS_PATH:-./resources/demo-files}:/app/resources/demo-files:ro
+      # Extracted .quanta.txt files (mirror of the documents folder structure)
+      - ${QUANTA_EXTRACTED_PATH:-./resources/extracted}:/app/extracted
 
   frontend:
     build:

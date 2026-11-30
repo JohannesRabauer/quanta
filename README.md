@@ -57,21 +57,39 @@ flowchart TD
         Hash[Compute file hash]
     end
 
+    subgraph Extract [Stage 1: Extraction]
+        Route{File type?}
+        Vision[Vision model: images + scanned PDF pages]
+        Tika[Tika / PDF text layer: office, text, PDFs with text]
+        Out[Write .quanta.txt]
+    end
+
     subgraph DB [PostgreSQL + pgvector]
+        Ext[(Extracted text + full-text index)]
         Meta[(Stored Hashes + Metadata)]
         Vectors[(Embeddings Storage)]
     end
 
     subgraph AI [Ollama Container]
-        EmbedModel[(Embeddings Model)]
+        VisionModel[(Vision Model)]
+        EmbedModel[(Embeddings + Chat Model)]
     end
-    Hash -->|Check hash exists?| Meta
-    Meta -->|No or Changed| Chunk[Split file into chunks]
+
+    FW --> Hash
+    Hash -->|New or changed| Route
+    Route --> Vision
+    Route --> Tika
+    Vision <--> VisionModel
+    Vision --> Out
+    Tika --> Out
+    Out --> Ext
+
+    Ext -->|Stage 2: Indexing| Chunk[Summary, tags, chunks]
     Chunk --> EmbedModel
     EmbedModel --> Vectors
     Meta <-- Store hash + metadata --- Vectors
 
-    Meta -->|Hash exists & unchanged| Skip[Skip processing]
+    Hash -->|Hash exists & unchanged| Skip[Skip processing]
 ```
 
 ## 🚀 Quick start
@@ -106,6 +124,56 @@ If you're actively developing the backend and want to start the other services w
 # Example for Ollama profile
 docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --scale backend=0
 ```
+
+## 🧾 Local text extraction (vision OCR)
+
+Quanta's first pipeline stage, **extraction**, turns every supported file in the watched folder
+into a Markdown text file named `<name>.<ext>.quanta.txt` (e.g. `scan.pdf` → `scan.pdf.quanta.txt`).
+Scans and photos are read by a **local vision model** (Ollama, default `qwen3-vl:4b-instruct`) instead of
+classic OCR; PDFs use their text layer per page when usable and fall back to the vision model
+otherwise; Office/text files go through Tika. The text is also stored in Postgres for full-text search,
+and the indexing stage (summary, tags, embeddings) then works on the extracted text. The `.quanta.txt`
+files are useful on their own, e.g. for feeding another AI later.
+
+**Output location**
+
+- `MIRROR` (default): files go to a separate folder with the same structure as the originals, so the documents can be mounted read-only.
+- `SIDECAR`: files are written next to the originals (the documents mount must then not be `:ro`).
+
+**File format**: a front matter block (`quanta-source`, `quanta-source-sha256`, `quanta-method`, `quanta-model`, `quanta-extracted-at`), then the Markdown body with `<!-- page N -->` markers for multi-page sources. Text stays in the document's language.
+
+**Manual edits are preserved**: if you edit a `.quanta.txt` by hand, Quanta never overwrites it; your edited text is used for search and indexing. If the source file changes as well, the entry is flagged `CONFLICT` and logged. Quanta only deletes or overwrites `.quanta.txt` files that carry its front matter, and never touches originals. Deleted or moved sources are cleaned up/moved along (no re-extraction for renames).
+
+**Configuration** (env var form in Docker: `QUANTA_EXTRACTION_OUTPUT_MODE`, …)
+
+| Property | Default | Meaning |
+|---|---|---|
+| `quanta.extraction.enabled` | `true` | Run the extraction stage |
+| `quanta.indexing.enabled` | `true` | Run the indexing stage |
+| `quanta.extraction.output-mode` | `MIRROR` | `MIRROR` or `SIDECAR` |
+| `quanta.extraction.mirror-path` | required in MIRROR | Mirror root, must not be inside the watched folder |
+| `quanta.extraction.max-image-edge` | `1600` | Downscale limit in px |
+| `quanta.extraction.pdf-render-dpi` | `200` | DPI for rendering PDF pages without usable text layer |
+| `quanta.extraction.pdf-min-text-chars` | `50` | Minimum chars for a page's text layer to count as usable |
+| `quanta.extraction.max-file-size-mb` | `200` | Larger files are skipped |
+| `quanta.extraction.max-deletion-ratio` | `0.5` | Safety guard: if more than this share of tracked sources (and more than 10 files) vanished, or the folder is empty, the run deletes nothing and logs an ERROR. Set `1.0` temporarily to confirm a real mass deletion |
+| `quarkus.langchain4j.ollama.vision.chat-model.model-name` | `qwen3-vl:4b-instruct` | Vision model (OpenAI profile: `gpt-4o-mini`) |
+
+**Use your own folder**: set these before `docker compose up` (host paths):
+
+```powershell
+$env:QUANTA_DOCUMENTS_PATH = "D:\Scans"            # default: ./resources/demo-files
+$env:QUANTA_EXTRACTED_PATH = "D:\Scans-extracted"  # default: ./resources/extracted
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up
+```
+
+**Privacy**: with the Ollama setup everything stays on your machine. With the OpenAI setup, documents (page images and text) are sent to OpenAI.
+
+**Speed (6 GB VRAM)**: the 6 GB GPU cannot hold the vision model together with the others, so extraction runs over all pending files first, then indexing. Expect roughly 10-30 s per page; the first run over a big archive can take days. It is resumable (committed per file) and processes the newest files first.
+
+**Endpoints**: `POST /extraction/run` (trigger a run), `GET /extraction/status` (counts per status, current file, progress), `GET /searchFullText?q=...` (ranked Postgres full-text search). `GET /searchFiles` combines full-text and semantic hits.
+
+Full details: [`docs/extraction-spec.md`](docs/extraction-spec.md).
 
 ## 🔎 Purpose
 
@@ -198,6 +266,8 @@ The `db/` folder includes a Dockerfile and initialization SQL; `docker compose u
 |---|---|---|
 | `OPENAI_API_KEY` | Backend (OpenAI profile) | Your OpenAI API key |
 | `QUARKUS_PROFILE` | Backend | Set to `openai` to use OpenAI; omit for Ollama (default) |
+| `QUANTA_DOCUMENTS_PATH` | Docker Compose | Host folder with your documents (default `./resources/demo-files`) |
+| `QUANTA_EXTRACTED_PATH` | Docker Compose | Host folder for extracted `.quanta.txt` files (default `./resources/extracted`) |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
 

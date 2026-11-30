@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.storage;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,6 +36,57 @@ public class FileMetadataRepository implements PanacheRepositoryBase<FileMetadat
             metadata.setTags(normalizeCommaSeparatedList(tags));
             metadata.setRelations(normalizeCommaSeparatedList(relations));
         }
+    }
+
+    /** Returns the metadata row of the path, creating an empty one (with a fresh vector UUID) if needed. */
+    @Transactional
+    public FileMetadata ensure(String path) {
+        FileMetadata metadata = findById(path);
+        if (metadata == null) {
+            metadata = new FileMetadata(path, null, null, null, null);
+            persist(metadata);
+        }
+        return metadata;
+    }
+
+    /** Stores the result of indexing a file, including the hash of the indexed content. */
+    @Transactional
+    public void markIndexed(String path, String contentSha256, String textSha256, Long lastModified, String summary, String tags,
+                            String relations) {
+        FileMetadata metadata = ensure(path);
+        metadata.setContentSha256(contentSha256);
+        metadata.setIndexedTextSha256(textSha256);
+        metadata.setLastModified(lastModified);
+        metadata.setSummary(normalizeText(summary));
+        metadata.setTags(normalizeCommaSeparatedList(tags));
+        metadata.setRelations(normalizeCommaSeparatedList(relations));
+    }
+
+    /**
+     * Moves a metadata row to a new path (renamed source), keeping summary, tags, relations and the vector
+     * UUID. Returns the moved row, or null if the old path is unknown.
+     */
+    @Transactional
+    public FileMetadata move(String oldPath, String newPath, String contentSha256, String textSha256,
+                             Long lastModified) {
+        FileMetadata old = findById(oldPath);
+        if (old == null) {
+            return null;
+        }
+        FileMetadata moved = new FileMetadata(newPath, lastModified, old.getSummary(), old.getTags(),
+                old.getRelations());
+        moved.setVectorUUID(old.getVectorUUID());
+        moved.setContentSha256(contentSha256);
+        moved.setIndexedTextSha256(textSha256);
+        delete(old);
+        flush();
+        persist(moved);
+        return moved;
+    }
+
+    @Transactional
+    public void deleteByPath(String path) {
+        deleteById(path);
     }
 
     public boolean updateTags(String path, String tags) {

@@ -1,37 +1,76 @@
 package dev.rabauer.quanta.backend.services;
 
+import dev.rabauer.quanta.backend.extraction.ExtractionRepository;
+import dev.rabauer.quanta.backend.extraction.FullTextHit;
 import dev.rabauer.quanta.backend.resources.FileMetadataDto;
 import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.jboss.logging.Logger;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @ApplicationScoped
 public class RetrievalService {
+    private static final Logger LOG = Logger.getLogger(RetrievalService.class);
     @Inject
     FileMetadataRepository fileMetadataRepository;
     @Inject
+    ExtractionRepository extractionRepository;
+    @Inject
     EmbeddingService embeddingService;
 
+    static final int FULL_TEXT_LIMIT = 20;
+
+    /** Hybrid search: full-text hits first, then semantic hits, de-duplicated by path. */
     public List<FileMetadataDto> findFiles(String prompt) {
-        List<String> list = embeddingService
-                .getSimilarFiles(prompt)
-                .stream()
+        return mergeDistinct(findFilesFullText(prompt), findFilesSemantic(prompt));
+    }
+
+    /** Ranked Postgres full-text search; extracted but not yet indexed files are returned without summary/tags. */
+    public List<FileMetadataDto> findFilesFullText(String query) {
+        List<FullTextHit> hits;
+        try {
+            hits = extractionRepository.searchFullText(query, FULL_TEXT_LIMIT);
+        } catch (RuntimeException e) {
+            LOG.warn("Full-text search failed, continuing without it", e);
+            return List.of();
+        }
+        return hits.stream()
+                .map(hit -> {
+                    FileMetadata metadata = fileMetadataRepository.findById(hit.sourcePath());
+                    return metadata != null
+                            ? entityToDto(metadata)
+                            : new FileMetadataDto(extractFileName(hit.sourcePath()), hit.sourcePath(),
+                            hit.lastModified(), null, null, null);
+                })
                 .toList();
-        List<FileMetadata> list1 = list
+    }
+
+    List<FileMetadataDto> findFilesSemantic(String prompt) {
+        return embeddingService
+                .getSimilarFiles(prompt)
                 .stream()
                 .map(fileMetadataRepository::findByIdOptional)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
-                .toList();
-        return list1.stream()
                 .map(this::entityToDto)
                 .toList();
+    }
+
+    /** Concatenates the lists, dropping later entries whose path was already seen. */
+    static List<FileMetadataDto> mergeDistinct(List<FileMetadataDto> first, List<FileMetadataDto> second) {
+        Map<String, FileMetadataDto> byPath = new LinkedHashMap<>();
+        first.forEach(dto -> byPath.putIfAbsent(dto.path(), dto));
+        second.forEach(dto -> byPath.putIfAbsent(dto.path(), dto));
+        return new ArrayList<>(byPath.values());
     }
 
     public List<FileMetadataDto> findFilesByTag(String tag) {

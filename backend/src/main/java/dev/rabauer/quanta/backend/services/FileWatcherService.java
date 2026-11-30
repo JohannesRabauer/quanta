@@ -1,116 +1,63 @@
 package dev.rabauer.quanta.backend.services;
 
-import dev.rabauer.quanta.backend.storage.FileMetadata;
-import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
+import dev.rabauer.quanta.backend.extraction.ExtractionRunFinished;
+import dev.rabauer.quanta.backend.extraction.ExtractionService;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.stream.Stream;
-
-import static dev.rabauer.quanta.backend.storage.FileMetadata.toAbsoluteFileString;
-
+/**
+ * Pipeline scheduler: extract, then index. Every tick runs the extraction stage (if enabled); indexing
+ * is triggered by the {@link ExtractionRunFinished} event that every completed extraction run fires, so
+ * it also follows a manual {@code POST /extraction/run} and never runs twice for one extraction run.
+ * Only if extraction is disabled does the tick run indexing directly.
+ */
 @ApplicationScoped
 public class FileWatcherService {
 
     private static final Logger LOG = Logger.getLogger(FileWatcherService.class);
-    @Inject
-    FileMetadataRepository fileMetadataRepository;
 
     @Inject
-    EmbeddingService embeddingService;
+    ExtractionService extractionService;
 
     @Inject
-    TextExtractorService textExtractorService;
+    IndexingService indexingService;
 
-    @Inject
-    SummarizerService summarizerService;
+    @ConfigProperty(name = "quanta.indexing.enabled", defaultValue = "true")
+    boolean indexingEnabled;
 
-    @Inject
-    TagAndRelationService tagAndRelationService;
-
-    @ConfigProperty(name = "quanta.filesystem.path")
-    private String filesystemPathToWatch;
-
-    @Scheduled(every = "600s")
-    void checkFiles() {
-        Path root = Paths.get(filesystemPathToWatch);
-
-        LOG.infof("Starting file scan in path: %s", root);
-
-        try (Stream<Path> paths = Files.walk(root)) {
-            paths.filter(Files::isRegularFile).forEach(this::processFile);
-        } catch (IOException e) {
-            LOG.error("Error while scanning files", e);
+    void onStart(@Observes StartupEvent event) {
+        if (indexingEnabled && !extractionService.isEnabled()) {
+            LOG.warn("quanta.indexing.enabled=true but quanta.extraction.enabled=false: indexing only works on "
+                    + "already extracted text (extraction table); new files are not picked up");
         }
     }
 
-    public void processFile(Path filePath) {
+    @Scheduled(every = "600s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    void tick() {
+        if (extractionService.isEnabled()) {
+            // Fires ExtractionRunFinished synchronously, whose observer runs the indexing stage.
+            extractionService.run();
+        } else if (indexingEnabled) {
+            runIndexing();
+        }
+    }
+
+    void onExtractionFinished(@Observes ExtractionRunFinished event) {
+        if (indexingEnabled) {
+            runIndexing();
+        }
+    }
+
+    private void runIndexing() {
         try {
-            long lastModified = Files.getLastModifiedTime(filePath).toMillis();
-            FileMetadata existingMetadata = ensureMetadata(lastModified, filePath);
-
-            if (existingMetadata.getLastModified() == null || existingMetadata.getLastModified() != lastModified) {
-                // file changed
-                onFileChanged(existingMetadata.getVectorUUID(), filePath, lastModified);
-            } else {
-                LOG.debugf("File unchanged: %s (lastModified=%d)", filePath, lastModified);
-            }
+            indexingService.run();
         } catch (Exception e) {
-            LOG.errorf(e, "Failed to process file: %s", filePath);
+            LOG.error("Indexing run failed", e);
         }
-    }
-
-    @Transactional
-    public FileMetadata ensureMetadata(long lastModified, Path filePath) {
-        FileMetadata existingMetadata = fileMetadataRepository.findById(toAbsoluteFileString(filePath));
-
-        if (existingMetadata == null || existingMetadata.getLastModified() == null) {
-            // new file, store timestamp — use absolute path so later lookups/updates match
-            return fileMetadataRepository.saveMetadata(toAbsoluteFileString(filePath), null, null, null, null);
-        }
-        return existingMetadata;
-    }
-
-    /**
-     * Called whenever a file has changed or is new.
-     */
-    private void onFileChanged(String uuid, Path filePath, long lastModified) {
-        LOG.infof("File changed: %s (lastModified=%d)", filePath, lastModified);
-        String fileSummary = null;
-        String tags = null;
-        String relations = null;
-        String content = textExtractorService.extractFromFile(filePath);
-        if (content != null && !content.isBlank()) {
-            fileSummary = summarizerService.summarize(content);
-            String analysis = tagAndRelationService.analyze(content);
-            if (analysis != null) {
-                tags = extractFromAnalysis(analysis, "Tags:");
-                relations = extractFromAnalysis(analysis, "Relations:");
-            }
-            embeddingService.embedFileWithContent(uuid, filePath, content, fileSummary);
-        }
-        updateMetadata(filePath, lastModified, fileSummary, tags, relations);
-    }
-
-    private String extractFromAnalysis(String analysis, String prefix) {
-        for (String line : analysis.split("\n")) {
-            if (line.startsWith(prefix)) {
-                return line.substring(prefix.length()).trim();
-            }
-        }
-        return null;
-    }
-
-    @Transactional
-    public void updateMetadata(Path filePath, long lastModified, String fileSummary, String tags, String relations) {
-        fileMetadataRepository.updateMetadata(toAbsoluteFileString(filePath), lastModified, fileSummary, tags, relations);
     }
 }

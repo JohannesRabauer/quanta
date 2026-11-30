@@ -35,7 +35,7 @@ components:
 paths:
   /searchFiles:
     get:
-      summary: Search files semantically
+      summary: Search files (full-text hits first, then semantic hits)
       tags:
         - Files Resource
       parameters:
@@ -55,6 +55,28 @@ paths:
                   $ref: "#/components/schemas/FileMetadata"
         "400":
           description: Blank prompt
+  /searchFullText:
+    get:
+      summary: Search extracted text with Postgres full-text search
+      tags:
+        - Files Resource
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching files, best match first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FileMetadata"
+        "400":
+          description: Blank query
   /searchByTag:
     get:
       summary: Search files by tag

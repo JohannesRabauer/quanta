@@ -36,7 +36,7 @@ public class EmbeddingService {
                         Metadata.from(
                                 Map.of(
                                         "Path", absoluteFilePath,
-                                        "Summary", summary
+                                        "Summary", summary == null ? "" : summary
                                 )
                         )
                 )
@@ -46,6 +46,13 @@ public class EmbeddingService {
                 List.of(embedding),
                 List.of(TextSegment.textSegment(absoluteFilePath))
         );
+    }
+
+    /** Removes the embedding stored under the given id (no-op for null/blank ids). */
+    public void removeEmbedding(String uuid) {
+        if (uuid != null && !uuid.isBlank()) {
+            embeddingStore.remove(uuid);
+        }
     }
 
     public List<String> getSimilarFiles(String prompt) {
