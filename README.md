@@ -163,6 +163,7 @@ files are useful on their own, e.g. for feeding another AI later.
 | `quanta.indexing.enabled` | `true` | Run the indexing stage |
 | `quanta.extraction.output-mode` | `MIRROR` | `MIRROR` or `SIDECAR` |
 | `quanta.extraction.mirror-path` | required in MIRROR | Mirror root, must not be inside the watched folder |
+| `quanta.scan.every` | `600s` | How often the watched folder is scanned (env `QUANTA_SCAN_EVERY`); a run that is still busy is not started twice |
 | `quanta.extraction.max-image-edge` | `1600` | Downscale limit in px |
 | `quanta.extraction.pdf-render-dpi` | `200` | DPI for rendering PDF pages without usable text layer |
 | `quanta.extraction.pdf-min-text-chars` | `50` | Minimum chars for a page's text layer to count as usable |

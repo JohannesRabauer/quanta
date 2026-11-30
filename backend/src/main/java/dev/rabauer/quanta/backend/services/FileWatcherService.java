@@ -37,7 +37,7 @@ public class FileWatcherService {
         }
     }
 
-    @Scheduled(every = "600s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    @Scheduled(every = "${quanta.scan.every:600s}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void tick() {
         if (extractionService.isEnabled()) {
             // Fires ExtractionRunFinished synchronously, whose observer runs the indexing stage.

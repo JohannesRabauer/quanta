@@ -966,7 +966,7 @@ function renderPipeline() {
     h('div', { class: 'run-top' },
       h('div', {},
         h('h2', { id: 'run-title', text: busy ? 'Pipeline running' : 'Pipeline' }),
-        h('p', { class: 'muted small', text: 'Runs automatically every 10 minutes: extraction first, then indexing of new and changed text.' })),
+        h('p', { class: 'muted small', text: 'Runs automatically at a fixed interval (10 minutes by default, quanta.scan.every): extraction first, then indexing of new and changed text.' })),
       h('div', { class: 'run-actions' }, runButton, reindexButton)),
     renderStage({
       id: 'stage-ext', step: '1', title: 'Extraction', s, error: state.statusError,

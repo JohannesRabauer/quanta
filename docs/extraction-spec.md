@@ -147,7 +147,7 @@ hash.
 
 ## Operations
 
-- Scheduler: one run every 10 min (as today); a run that is still busy is not started twice.
+- Scheduler: one run every `quanta.scan.every` (default 10 min); a run that is still busy is not started twice.
 - `POST /extraction/run` triggers a run; `GET /extraction/status` returns counts per status, the
   file currently processed, and progress of the current run.
 - Docker: the Ollama init pulls the vision model; the documents volume is mounted read-only in
