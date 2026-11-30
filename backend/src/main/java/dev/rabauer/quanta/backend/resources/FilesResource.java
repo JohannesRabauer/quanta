@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.resources;
 
 import dev.rabauer.quanta.backend.extraction.ExtractionRepository;
 import dev.rabauer.quanta.backend.services.RetrievalService;
+import dev.rabauer.quanta.backend.services.SearchFilters;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -27,15 +28,38 @@ public class FilesResource {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/searchFiles")
-    public List<FileMetadataDto> searchFiles(@QueryParam("prompt") String prompt) {
-        return retrievalService.findFiles(requireNonBlank(prompt, "prompt"));
+    public List<FileMetadataDto> searchFiles(
+            @QueryParam("prompt") String prompt,
+            @QueryParam("extension") String extension,
+            @QueryParam("modifiedAfter") Long modifiedAfter,
+            @QueryParam("modifiedBefore") Long modifiedBefore,
+            @QueryParam("tag") String tag,
+            @QueryParam("topK") Integer topK) {
+        SearchFilters filters = filters(extension, modifiedAfter, modifiedBefore, tag);
+        return retrievalService.findFiles(requireNonBlank(prompt, "prompt"), filters, topK);
     }
 
+    /** Exact full-text search over the extracted document text; takes the same filters as {@code /searchFiles}. */
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Path("/searchFullText")
-    public List<FileMetadataDto> searchFullText(@QueryParam("q") String q) {
-        return retrievalService.findFilesFullText(requireNonBlank(q, "q"));
+    public List<FileMetadataDto> searchFullText(
+            @QueryParam("q") String q,
+            @QueryParam("extension") String extension,
+            @QueryParam("modifiedAfter") Long modifiedAfter,
+            @QueryParam("modifiedBefore") Long modifiedBefore,
+            @QueryParam("tag") String tag) {
+        return retrievalService.findFilesFullText(requireNonBlank(q, "q"),
+                filters(extension, modifiedAfter, modifiedBefore, tag));
+    }
+
+    private SearchFilters filters(String extension, Long modifiedAfter, Long modifiedBefore, String tag) {
+        return new SearchFilters(
+                blankToNull(extension) != null ? stripLeadingDot(extension) : null,
+                modifiedAfter,
+                modifiedBefore,
+                blankToNull(tag)
+        );
     }
 
     @GET
@@ -101,5 +125,14 @@ public class FilesResource {
             throw new BadRequestException(fieldName + " must not be blank");
         }
         return value.trim();
+    }
+
+    private String blankToNull(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
+    }
+
+    private String stripLeadingDot(String extension) {
+        String trimmed = extension.trim();
+        return trimmed.startsWith(".") ? trimmed.substring(1) : trimmed;
     }
 }

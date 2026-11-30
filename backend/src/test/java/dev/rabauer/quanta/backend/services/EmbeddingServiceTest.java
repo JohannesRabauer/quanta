@@ -31,6 +31,8 @@ class EmbeddingServiceTest {
         embeddingService = new EmbeddingService();
         setField(embeddingService, "embeddingModel", embeddingModel);
         setField(embeddingService, "embeddingStore", embeddingStore);
+        setField(embeddingService, "defaultTopK", 10);
+        setField(embeddingService, "defaultMinScore", 0.0);
     }
 
     private void setField(Object target, String fieldName, Object value) throws Exception {
@@ -91,5 +93,21 @@ class EmbeddingServiceTest {
         List<String> result = embeddingService.getSimilarFiles("query");
 
         assertEquals(List.of("/file/c.txt"), result);
+    }
+
+    @Test
+    void getSimilarFiles_withExplicitTopKAndMinScore_usesProvidedValues() {
+        Embedding queryEmbedding = dummyEmbedding();
+        when(embeddingModel.embed(any(String.class))).thenReturn(Response.from(queryEmbedding));
+
+        List<EmbeddingMatch<TextSegment>> matches = List.of(
+                matchWithScore("/file/d.txt", 0.95)
+        );
+        when(embeddingStore.search(any(EmbeddingSearchRequest.class)))
+                .thenReturn(new EmbeddingSearchResult<>(matches));
+
+        List<String> result = embeddingService.getSimilarFiles("query", 5, 0.5);
+
+        assertEquals(List.of("/file/d.txt"), result);
     }
 }

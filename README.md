@@ -53,6 +53,7 @@ flowchart TD
     subgraph Watcher [Folder Watcher]
         FW[Monitor target folder for files]
         Hash[Compute file hash]
+        Diff[Diff scanned paths vs stored metadata]
     end
 
     subgraph Extract [Stage 1: Extraction]
@@ -88,7 +89,19 @@ flowchart TD
     Meta <-- Store hash + metadata --- Vectors
 
     Hash -->|Hash exists & unchanged| Skip[Skip processing]
+
+    FW --> Diff
+    Diff -->|Source missing on disk| Purge[Delete .quanta.txt, extraction row, metadata row + embedding]
+    Purge --> Ext
+    Purge --> Meta
+    Purge --> Vectors
 ```
+
+Every scheduled run also detects **deleted files**: the extraction stage removes the `.quanta.txt`
+and extraction row of every source that no longer exists on disk (moved files are re-keyed, not
+re-extracted), and the indexing stage then purges the `file_metadata` row and its embedding in pgvector,
+so search/chat results never reference stale, deleted files. A deletion guard skips all deletions if an
+unusually large share of files vanished at once (e.g. an unmounted drive); see `quanta.extraction.max-deletion-ratio`.
 
 ## 🚀 Quick start
 
@@ -263,6 +276,50 @@ The `db/` folder includes a Dockerfile and initialization SQL; `docker compose u
 | `QUANTA_EXTRACTED_PATH` | Docker Compose | Host folder for extracted `.quanta.txt` files (default `./resources/extracted`) |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
+
+## 🔍 Search & retrieval quality
+
+`GET /searchFiles` is a hybrid search in two tiers, de-duplicated by path:
+
+1. **Exact text hits** — Postgres full-text search (German + English) over the *extracted text of the whole
+   document* (`extraction` table). These come first, so exact terms like invoice numbers or names always
+   rank at the top.
+2. **Fused hits** — two signals merged with Reciprocal Rank Fusion, so a file that ranks highly on either
+   signal still surfaces, and files that rank well on both are boosted above single-signal matches:
+   - **Vector search** — semantic similarity from the embedding model against `PgVectorEmbeddingStore`.
+   - **Keyword search** — Postgres full-text search (`to_tsvector`/`ts_rank`) over each file's summary, tags, and path.
+
+`GET /searchFullText?q=` returns only tier 1 (the UI's *Exact* mode) and accepts the same filters
+(`extension`, `modifiedAfter`, `modifiedBefore`, `tag`); filters apply to both tiers.
+
+Query parameters on `/searchFiles`:
+
+| Param | Type | Description |
+|---|---|---|
+| `prompt` | string (required) | The search query |
+| `extension` | string | Restrict results to a file extension (e.g. `pdf`, `.pdf`) |
+| `modifiedAfter` | epoch millis | Only include files modified at or after this time |
+| `modifiedBefore` | epoch millis | Only include files modified at or before this time |
+| `tag` | string | Restrict results to files carrying this tag |
+| `topK` | int | Override the number of fused (tier 2) results (defaults to `quanta.search.default-top-k`) |
+
+Retrieval defaults are configurable in `application.properties`:
+
+```properties
+quanta.search.default-top-k=10
+quanta.search.min-score=0.0
+```
+
+The web UI has a **Filters** panel next to the results (file type, modified-date range, tag), so these
+constraints can be applied without crafting the query URL by hand; active filters are kept in the URL.
+
+## 💬 Ask (chat over your files)
+
+`POST /chat` with `{"messages": [{"role": "user", "content": "..."}, ...]}` answers a question from the
+indexed files and returns `{"answer", "sources": [{"name", "path"}]}`; earlier messages are passed along so
+follow-up questions work. In the web UI this is the **Ask** tab: answers show the files they are based on,
+and each source opens the file's details. The conversation lives only in the open browser tab. With the
+Ollama setup the question and the file summaries never leave the machine.
 
 ## 🚨 Troubleshooting
 

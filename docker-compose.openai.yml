@@ -1,6 +1,8 @@
 services:
   backend:
     build:
+      context: ./backend/
+      dockerfile: Dockerfile.with-build
       args:
         # quarkus.langchain4j.*.provider is a build-time property
         QUARKUS_PROFILE: openai
