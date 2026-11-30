@@ -1,0 +1,142 @@
+# Quanta UI — functional specification
+
+Status: 2026-11-30, implemented on branch `claude/quarkus-frontend-a2bfff`.
+
+The Next.js `frontend/` module is replaced by a UI served directly by the Quarkus backend.
+This document lists everything the UI must do from a user's point of view, then the
+technical decisions. Items marked **NEW** did not exist in the old Next.js UI; items marked
+**API NEW** needed a new (read-only) backend endpoint.
+
+Quanta is a private, local-first search over personal documents (mostly German, some English):
+scans, photos, PDFs, office files. The UI must therefore never load anything from the
+internet — no CDN scripts, no web fonts, no analytics.
+
+## 1. Search
+
+| # | Function | Notes | Status |
+|---|---|---|---|
+| S1 | One search field, focused on page load | Placeholder hints at both exact terms (invoice numbers, names) and natural-language questions | old |
+| S2 | Hybrid search via `GET /searchFiles?prompt=` | Full-text hits (Postgres, German + English) first, then semantic hits | old (hybrid backend is new) |
+| S3 | Submit with Enter or the search button; button disabled while the field is empty | | old |
+| S4 | Keyboard shortcut `/` (and `Ctrl+K`) focuses the search field from anywhere; `Esc` in the field clears it | | **NEW** |
+| S5 | Query is kept in the URL (`?q=`), so reload, back/forward and bookmarks work | | old |
+| S6 | Stale responses are ignored (only the latest request may update the list) | | old |
+| S7 | Search mode switch: *All* (hybrid) / *Exact text* (`GET /searchFullText?q=`) | Exact mode helps for invoice numbers when semantic hits would only add noise | **NEW** (endpoint existed, UI did not use it) |
+
+## 2. Results list
+
+| # | Function | Status |
+|---|---|---|
+| R1 | Result count ("12 results for …" / "12 files tagged …") | old |
+| R2 | Each result: file-type icon, file name, folder path (shortened, full path on hover), summary (2 lines), first tags, last-modified date | old (tags + date in list are **NEW**) |
+| R3 | Files that are extracted but not yet indexed (no summary) show "Not summarized yet" instead of a blank | **NEW** |
+| R4 | Click or Enter selects a result and shows its details; ↑/↓ move the selection; the first result is selected by default on wide screens | old (keyboard **NEW**) |
+| R5 | The selected result is visibly highlighted and announced (`aria-selected`) | old |
+
+## 3. File details
+
+| # | Function | Status |
+|---|---|---|
+| D1 | File name, full path, file type, last modified; the selected file is kept in the URL (`&file=`) | old (deep link **NEW**, **API NEW** `GET /files/metadata?path=`) |
+| D2 | Copy path button (the browser cannot open local paths) | **NEW** |
+| D3 | Open the original file in a new tab (PDF, image, text are shown inline by the browser) | **NEW**, **API NEW** `GET /files/original?path=` — only paths known to Quanta are served |
+| D4 | AI summary | old |
+| D5 | Tags as clickable chips → show all files with that tag | old |
+| D6 | Edit tags: inline comma-separated input, Save/Cancel, Enter saves, Esc cancels, duplicates removed; saved via `POST /updateTags?path=` (text/plain body); error shown inline on failure | old (keyboard **NEW**) |
+| D7 | Related topics as clickable chips → runs a search for that topic (relations navigation) | **NEW** (old UI displayed relations but did nothing on click) |
+| D8 | Extraction info: status, method (vision / pdf-text / mixed / tika / image-description), model, page count, extracted at, path of the `.quanta.txt` | **NEW**, **API NEW** `GET /extraction/file?path=` |
+| D9 | View the extracted text (the `.quanta.txt` body; page markers shown as page separators), with copy button; long text scrolls in its own area | **NEW**, same endpoint |
+| D10 | Error message of a failed/conflicting extraction shown in the detail | **NEW** |
+| D11 | On wide screens the detail is a side panel next to the list; on narrow screens it opens as a full-screen sheet with a Back button (Esc closes) | old (sheet behavior **NEW**) |
+
+## 4. Tags
+
+| # | Function | Status |
+|---|---|---|
+| T1 | Search by tag via `GET /searchByTag?tag=`, URL `?tag=` | old |
+| T2 | Browse all tags with file counts (tag overview, most used first) — entry point when you don't know what to search for | **NEW**, **API NEW** `GET /tags` |
+| T3 | Active tag filter is shown as a removable chip above the results | **NEW** |
+
+## 5. Extraction status (pipeline)
+
+| # | Function | Status |
+|---|---|---|
+| E1 | Status indicator in the header: idle / running (with done/total) / disabled; polls `GET /extraction/status` (every 3 s while running, every 30 s otherwise, paused while the tab is hidden) | **NEW** |
+| E2 | Status page/panel: counts per status DONE, FAILED, UNSUPPORTED, SKIPPED, CONFLICT; running flag, current file, progress bar done/total, run started at | **NEW** |
+| E3 | "Run extraction now" button → `POST /extraction/run`; 202 → "Run started", 409 → show the server's reason (already running / disabled); button disabled while running | **NEW** |
+| E4 | List of files with a problem status (FAILED, CONFLICT; also UNSUPPORTED, SKIPPED on demand) with relative path, error message, extracted-at; click opens the file detail | **NEW**, **API NEW** `GET /extraction/files?status=&limit=` |
+| E5 | Short explanation of what each status means (e.g. CONFLICT = source changed after the `.quanta.txt` was edited by hand) | **NEW** |
+
+## 6. States and feedback
+
+| # | Function | Status |
+|---|---|---|
+| F1 | Welcome state (no query): short explanation, example queries, link to tag overview | old (examples **NEW**) |
+| F2 | Loading: skeleton rows, `aria-busy`, search button shows progress | old |
+| F3 | No results: message + suggestions (try exact mode, other words, browse tags) | old |
+| F4 | Error: inline message with retry; network errors distinguished from server errors | old (retry **NEW**) |
+| F5 | Toasts for transient confirmations (tags saved, path copied, run started) via an `aria-live` region | **NEW** |
+
+## 7. Appearance and accessibility
+
+| # | Function | Status |
+|---|---|---|
+| A1 | Light and dark theme; follows the OS by default, manual toggle (System/Light/Dark) remembered in `localStorage` | **NEW** (old UI was dark only) |
+| A2 | Responsive from 360 px phones to wide desktop, no horizontal scrolling | old |
+| A3 | Full keyboard operation, visible focus rings, skip link, landmarks, labels on icon buttons | **NEW** |
+| A4 | WCAG AA contrast in both themes; `prefers-reduced-motion` respected | **NEW** |
+| A5 | Works fully offline: all JS/CSS/icons/fonts are served by Quanta (system font stack, inline SVG icons) | **NEW** |
+| A6 | UI text English; content (summaries, OCR text) is shown as-is in its language; dates formatted with the browser locale | old |
+
+## 8. Out of scope
+
+Authentication (Quanta still has none — run it on localhost or a trusted network only),
+editing the extracted text in the browser (edit the `.quanta.txt` file; Quanta keeps manual edits),
+file upload, pagination (backend returns at most a few dozen results), i18n of the UI text.
+
+## 9. Technical decisions
+
+- **Static single page + vanilla JS, served by Quarkus** from
+  `backend/src/main/resources/META-INF/resources/` (`index.html`, `app/app.js`, `app/app.css`,
+  `app/icons.svg`). The backend already exposes a clean JSON API used by tests and other
+  clients, so the UI renders client-side from that API instead of duplicating the rendering in
+  Qute templates; no new Quarkus extension and no Node build step are needed. The app is a
+  single ES module (no framework, no third-party JS), so there is nothing to vendor and nothing
+  that could phone home.
+- Same origin as the API → the CORS filter and `quarkus.http.cors.*` are removed.
+- Icons: a small inline SVG sprite (Lucide-style strokes, MIT-compatible paths drawn for this
+  project). Fonts: system font stack (`system-ui`, `Segoe UI`, …) and `ui-monospace` for paths.
+- New read-only endpoints (all JSON):
+  - `GET /tags` → `[{ "tag": "finance", "count": 4 }]`, sorted by count desc, then name.
+  - `GET /extraction/files?status=FAILED&limit=200` → `[{ sourcePath, relativePath, status, error, method, extractedAt }]`.
+  - `GET /extraction/file?path=` → `{ sourcePath, relativePath, status, method, model, pageCount, extractedAt, outputPath, error, text }`; 404 if unknown.
+  - `GET /files/metadata?path=` → one `FileMetadataDto` (also for extracted-but-not-indexed files),
+    used for deep links (`&file=`) and for opening files from the pipeline problem list; 404 if unknown.
+  - `GET /files/original?path=` → the original file bytes (content type probed), only for paths
+    that exist in `extraction` or `file_metadata`; 404 otherwise.
+
+## 10. Visual design (ui-ux-pro-max)
+
+Design system generated with the `ui-ux-pro-max` skill (query "document search productivity tool
+minimal", density 6, motion 3) and adapted:
+
+- **Style:** flat, content-first, calm. No gradients or glow, 1 px borders instead of heavy
+  shadows, 150–200 ms colour/opacity transitions only, no layout-shifting hover effects.
+- **Colour tokens** (semantic CSS custom properties, separate values per theme):
+  - Primary teal — light `#0F766E` (white text 5.5:1; the suggested `#0D9488` fails AA for
+    small text), dark `#2DD4BF` on dark text.
+  - Neutral slate surfaces: light background `#F6F8F9`, surface `#FFFFFF`, text `#0F172A`,
+    muted `#475569`; dark background `#0B1214`, surface `#121C1F`, text `#E3ECEC`, muted `#9DB0B2`.
+  - Status colours with text labels (never colour alone): DONE green, FAILED red,
+    CONFLICT amber, UNSUPPORTED / SKIPPED slate.
+- **Typography:** the suggested Plus Jakarta Sans would have to be downloaded; to stay fully
+  offline and dependency-free the UI uses the system UI font stack (Segoe UI Variable on
+  Windows) with a 16 px base, 1.5 line height, and `ui-monospace` for paths and OCR text.
+- **Layout:** sticky header (logo, search, pipeline status pill, theme toggle) and three views —
+  *Search*, *Tags*, *Pipeline* — switched via tabs and the URL (`?q=`, `&mode=exact`, `?tag=`,
+  `?view=tags|pipeline`, `&file=` for the selected file). Search view: results list (≈ 40 %) +
+  detail panel on ≥ 960 px; below that the detail opens as a full-screen sheet.
+- **Spacing:** 4 px base scale (4/8/12/16/24/32/48), 44 px minimum targets, 8 px gaps.
+- **Accessibility:** skip link, landmarks, `aria-live` for result counts and toasts,
+  2 px focus outline with offset in both themes, `prefers-reduced-motion` disables
+  transitions/skeleton shimmer.
