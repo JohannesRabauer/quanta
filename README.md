@@ -107,7 +107,7 @@ unusually large share of files vanished at once (e.g. an unmounted drive); see `
 
 The system supports two AI providers: **Ollama** (local models, no API key needed) and **OpenAI**.
 A base `docker-compose.yml` holds the shared services (db, backend); provider-specific
-overrides add the rest. The web UI is served by the backend itself: open **http://localhost:8080**.
+overrides add the rest. The web UI is served by the backend itself: open **http://localhost:8080** (change the port with `QUANTA_HTTP_PORT`).
 
 ### With Ollama (local models)
 
@@ -210,7 +210,7 @@ Status: development — the core features (ingestion, embedding, vector storage,
 ## 📁 What you'll find in this repo
 
 - `backend/` — Quarkus Java service incl. the web UI (`src/main/resources/META-INF/resources/`), Docker build files, Maven wrapper.
-- `db/` — Dockerfile and init SQL for PostgreSQL / pgvector.
+- `db/` — init SQL for PostgreSQL / pgvector (the database runs from the pinned `pgvector/pgvector` image).
 - `ollama/` — Ollama data and run scripts used by the local model container.
 - `resources/demo-files/` — Sample files (sci-fi / medieval) you can use to test ingestion.
 
@@ -253,7 +253,7 @@ from (same origin), so no CORS configuration is needed.
 
 ### Database
 
-The `db/` folder includes a Dockerfile and initialization SQL; `docker compose up` will create a Postgres container and initialize the sample pgvector extension and any migration scripts provided.
+`docker compose up` starts a Postgres 17 container from the pinned `pgvector/pgvector:0.8.7-pg17` image; the scripts in `db/init/` enable the pgvector extension on first start. Data lives in `db/data/`.
 
 ## 🐳 Docker Compose notes
 
@@ -265,6 +265,10 @@ The `db/` folder includes a Dockerfile and initialization SQL; `docker compose u
 - Add `--build` to rebuild images after code changes.
 - Add `--scale backend=0` to skip the backend container and run it locally instead.
 - If you change models or Ollama settings, restart the Ollama service to pick up configuration changes.
+- **Startup order:** the Ollama container becomes *healthy* only after all required models are pulled, and the backend waits for that (plus a healthy database). The first start downloads several GB, so the backend can take a while to appear; `docker compose ps` shows the state. The backend's health is `http://localhost:8080/q/health/ready`.
+- **Ports are published on `127.0.0.1` only** (backend 8080, Postgres 15432, Ollama 11434). Set `QUANTA_BIND_ADDRESS=0.0.0.0` to expose them to the network — there is no authentication, so only do that on a trusted network.
+- The backend container runs as a non-root user (uid 1000). On a Linux host, `QUANTA_EXTRACTED_PATH` must be writable by uid 1000.
+- Postgres no longer uses `trust` authentication. A database that was created earlier keeps the old `pg_hba.conf` inside `db/data/`; edit it there (or recreate the database) if you want password authentication for existing data.
 
 ## ⚙️ Environment variables
 
@@ -274,6 +278,11 @@ The `db/` folder includes a Dockerfile and initialization SQL; `docker compose u
 | `QUARKUS_PROFILE` | Backend | Set to `openai` to use OpenAI; omit for Ollama (default) |
 | `QUANTA_DOCUMENTS_PATH` | Docker Compose | Host folder with your documents (default `./resources/demo-files`) |
 | `QUANTA_EXTRACTED_PATH` | Docker Compose | Host folder for extracted `.quanta.txt` files (default `./resources/extracted`) |
+| `QUANTA_HTTP_PORT` | Docker Compose | Host port of the web UI / API (default `8080`) |
+| `QUANTA_BIND_ADDRESS` | Docker Compose | Host address the ports are published on (default `127.0.0.1`) |
+| `QUANTA_DB_PASSWORD` | Docker Compose | Postgres password (default `not-secure`; only relevant for a fresh `db/data`) |
+| `QUANTA_EMBEDDING_MODEL`, `QUANTA_CHAT_MODEL`, `QUANTA_VISION_MODEL` | Docker Compose (Ollama) | Ollama models that get pulled and used (defaults `qwen3-embedding:0.6b`, `llama3.2:1b`, `qwen3-vl:4b-instruct`). Keep the embedding model's dimension in sync with `quarkus.langchain4j.pgvector.dimension` |
+| `QUANTA_LOG_LLM_TRAFFIC` | Docker Compose | `true` logs every LLM request/response (default `false`; vision requests contain base64 page images). Outside Docker set `quarkus.langchain4j.log-requests` / `log-responses` |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
 
@@ -325,7 +334,9 @@ Ollama setup the question and the file summaries never leave the machine.
 
 - Backend fails to start: check `backend/target/*` for logs, and run `./mvnw -X` to get verbose Maven output.
 - Postgres connection issues: ensure the DB container is healthy and that `PGHOST`/`PGPORT` in your environment/compose match the backend config.
-- Embeddings or model errors: check the Ollama container logs and verify the model artifacts are present in `ollama/models`.
+- Embeddings or model errors: check the Ollama container logs (`docker compose logs ollama`) and run `docker exec ollama-quanta ollama list` to verify the models are present (they are stored in `ollama/data`).
+- Backend container stays in `starting`/`waiting`: it waits for a healthy Ollama, which only happens after all models are downloaded — follow `docker compose logs -f ollama`.
+- Web UI shows a different app on port 8080: another program already holds that port. Set `QUANTA_HTTP_PORT` (e.g. `8090`) and open that port instead.
 
 If you hit an issue not covered here, open an issue with the failure logs and steps to reproduce.
 

@@ -21,17 +21,26 @@ RUN --mount=type=cache,target=/root/.m2 \
 # Stage 2: Run the application
 FROM eclipse-temurin:25_36-jre-alpine
 
+# Fonts: PDFBox otherwise logs "Using fallback font" (fontconfig + freetype are needed by java.awt)
+RUN apk add --no-cache fontconfig font-liberation ttf-dejavu \
+    && addgroup -g 1000 quanta \
+    && adduser -D -u 1000 -G quanta quanta \
+    && mkdir -p /app/extracted \
+    && chown -R quanta:quanta /app
+
 # Set working directory
 WORKDIR /app
 
 # Copy the built Quarkus application from the previous stage
-COPY --from=build /app/target/quarkus-app/lib/ /app/lib/
-COPY --from=build /app/target/quarkus-app/*.jar /app/
-COPY --from=build /app/target/quarkus-app/app/ /app/app/
-COPY --from=build /app/target/quarkus-app/quarkus/ /app/quarkus/
+COPY --from=build --chown=quanta:quanta /app/target/quarkus-app/lib/ /app/lib/
+COPY --from=build --chown=quanta:quanta /app/target/quarkus-app/*.jar /app/
+COPY --from=build --chown=quanta:quanta /app/target/quarkus-app/app/ /app/app/
+COPY --from=build --chown=quanta:quanta /app/target/quarkus-app/quarkus/ /app/quarkus/
 
 # Expose port
 EXPOSE 8080
+
+USER quanta
 
 # Run the Quarkus application
 CMD ["java", "-jar", "quarkus-run.jar"]
