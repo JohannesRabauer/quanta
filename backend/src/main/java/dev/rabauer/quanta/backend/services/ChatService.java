@@ -18,6 +18,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class ChatService {
@@ -78,7 +81,124 @@ public class ChatService {
         }
 
         String answer = chatModel.chat(lcMessages).aiMessage().text();
-        return new ChatResponse(answer, sources(context.used()));
+        List<SourceDto> sources = sources(context.used());
+        CitedAnswer cited = cite(answer, sources);
+        if (cited.sources() == sources) { // nothing cited: attribute by content instead of listing every file
+            cited = new CitedAnswer(cited.answer(), attribute(cited.answer(), context.used(), sources));
+        }
+        return new ChatResponse(cited.answer(), cited.sources());
+    }
+
+    private static final Pattern NUMBER = Pattern.compile("\\d+(?:[.,]\\d+)*");
+    private static final Pattern WORD = Pattern.compile("\\p{L}[\\p{L}\\p{N}]{3,}");
+
+    /**
+     * Fallback for answers without citations: keeps the files whose excerpts contain the answer's figures and words.
+     * A number found in a file's excerpts counts 3, a word of 4+ letters 1; words that occur in every file's
+     * excerpts are ignored. Files scoring at least 2 and at least half of the best file are kept, in source order.
+     * Returns no sources if nothing in the answer can be traced to an excerpt (e.g. "not in the documents").
+     */
+    static List<SourceDto> attribute(String answer, List<ChunkHit> used, List<SourceDto> sources) {
+        if (answer == null || answer.isBlank() || sources.isEmpty()) {
+            return List.of();
+        }
+        Map<String, String> textByPath = new LinkedHashMap<>();
+        for (ChunkHit hit : used) {
+            textByPath.merge(hit.path(), hit.text().toLowerCase(java.util.Locale.ROOT), (a, b) -> a + "\n" + b);
+        }
+        java.util.Set<String> numbers = tokens(NUMBER, answer);
+        java.util.Set<String> words = tokens(WORD, answer.toLowerCase(java.util.Locale.ROOT));
+        if (textByPath.size() > 1) {
+            words.removeIf(w -> textByPath.values().stream().allMatch(t -> t.contains(w)));
+        }
+        Map<String, Integer> scores = new LinkedHashMap<>();
+        for (SourceDto source : sources) {
+            String text = textByPath.getOrDefault(source.path(), "");
+            int score = 0;
+            for (String n : numbers) {
+                if (containsNumber(text, n)) {
+                    score += 3;
+                }
+            }
+            for (String w : words) {
+                if (text.contains(w)) {
+                    score++;
+                }
+            }
+            scores.put(source.path(), score);
+        }
+        int best = scores.values().stream().max(Integer::compare).orElse(0);
+        return sources.stream()
+                .filter(s -> scores.get(s.path()) >= 2 && scores.get(s.path()) * 2 >= best)
+                .toList();
+    }
+
+    private static java.util.Set<String> tokens(Pattern pattern, String text) {
+        java.util.Set<String> result = new java.util.LinkedHashSet<>();
+        Matcher m = pattern.matcher(text);
+        while (m.find()) {
+            result.add(m.group());
+        }
+        return result;
+    }
+
+    /** True if the number occurs in the text and is not just part of a longer number (15 is not in 2015). */
+    private static boolean containsNumber(String text, String number) {
+        Matcher m = Pattern.compile("(?<![\\d.,])" + Pattern.quote(number) + "(?![\\d]|[.,]\\d)").matcher(text);
+        return m.find();
+    }
+
+    /** The answer with renumbered citations, and the sources those citations point to. */
+    record CitedAnswer(String answer, List<SourceDto> sources) {
+    }
+
+    /**
+     * Keeps only the sources the answer cites and renumbers the citations 1..n in the order they first appear,
+     * so the numbers in the text match the listed sources. Citations are bracketed numbers such as {@code [2]} or
+     * {@code [1, 3]}; brackets with a number outside the source list are left untouched (e.g. {@code [2024]}).
+     * If the answer cites nothing, all sources whose excerpts were provided are returned.
+     */
+    static CitedAnswer cite(String answer, List<SourceDto> sources) {
+        if (answer == null || sources.isEmpty()) {
+            return new CitedAnswer(answer == null ? "" : answer, sources);
+        }
+        Map<Integer, Integer> renumber = new LinkedHashMap<>();
+        Matcher m = CITATION.matcher(answer);
+        while (m.find()) {
+            List<Integer> numbers = citationNumbers(m.group(1), sources.size());
+            if (numbers != null) {
+                numbers.forEach(n -> renumber.putIfAbsent(n, renumber.size() + 1));
+            }
+        }
+        if (renumber.isEmpty()) {
+            return new CitedAnswer(answer, sources);
+        }
+        String rewritten = CITATION.matcher(answer).replaceAll(match -> {
+            List<Integer> numbers = citationNumbers(match.group(1), sources.size());
+            if (numbers == null) {
+                return Matcher.quoteReplacement(match.group());
+            }
+            String joined = numbers.stream().map(renumber::get).distinct().sorted()
+                    .map(String::valueOf).collect(Collectors.joining(", "));
+            return Matcher.quoteReplacement("[" + joined + "]");
+        });
+        List<SourceDto> cited = renumber.keySet().stream().map(n -> sources.get(n - 1)).toList();
+        return new CitedAnswer(rewritten, cited);
+    }
+
+    private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,3}(?:\\s*[,;]\\s*\\d{1,3})*)]");
+
+    /** The numbers of one citation, or null if any of them is not a valid source number. */
+    private static List<Integer> citationNumbers(String group, int sourceCount) {
+        List<Integer> numbers = new ArrayList<>();
+        for (String part : group.split("[,;]")) {
+            int n = Integer.parseInt(part.strip());
+            if (n < 1 || n > sourceCount) {
+                return null;
+            }
+            numbers.add(n);
+        }
+        return numbers;
     }
 
     private static String lastUserMessage(List<ChatMessageRequest> messages, int skip) {
@@ -116,18 +236,21 @@ public class ChatService {
     }
 
     /**
-     * Numbered excerpts (file, page, text) in rank order within the character budget. A chunk that does not fit is
-     * cut if enough budget remains for it to be useful, otherwise skipped.
+     * Excerpts (file, page, text) in rank order within the character budget, numbered per file: all excerpts of one
+     * file share its number, which is the file's position in {@link #sources}. A chunk that does not fit is cut if
+     * enough budget remains for it to be useful, otherwise skipped.
      */
     static Context buildContext(List<ChunkHit> hits, int budgetChars) {
         StringBuilder text = new StringBuilder();
         List<ChunkHit> used = new ArrayList<>();
+        Map<String, Integer> fileNumbers = new LinkedHashMap<>();
         int remaining = budgetChars;
         for (ChunkHit hit : hits) {
             if (hit.text() == null || hit.text().isBlank()) {
                 continue;
             }
-            String header = "[" + (used.size() + 1) + "] " + FileNames.of(hit.path())
+            int number = fileNumbers.getOrDefault(hit.path(), fileNumbers.size() + 1);
+            String header = "[" + number + "] " + FileNames.of(hit.path())
                     + (hit.page() != null ? ", page " + hit.page() : "") + "\n";
             String body = hit.text().strip();
             int available = remaining - header.length() - 2; // 2 = blank line after the entry
@@ -141,6 +264,7 @@ public class ChatService {
             String entry = header + body + "\n\n";
             text.append(entry);
             used.add(hit);
+            fileNumbers.putIfAbsent(hit.path(), number);
             remaining -= entry.length();
         }
         return new Context(text.toString().strip(), used);
@@ -151,7 +275,9 @@ public class ChatService {
                 You answer questions about the user's own documents. Use only the excerpts below.
                 Answer in the language of the question. Be concise and factual, and quote exact figures as they \
                 appear in the excerpts.
-                When you use an excerpt, cite it in the form [file name, page N] (omit the page if there is none).
+                Each excerpt starts with its source number in square brackets; all excerpts of one file share a \
+                number. End every sentence that uses an excerpt with that number in square brackets, e.g. [1] or \
+                [1, 2]. Do not cite sources you did not use.
                 If the excerpts do not contain the answer, say so plainly and do not guess.
 
                 """;

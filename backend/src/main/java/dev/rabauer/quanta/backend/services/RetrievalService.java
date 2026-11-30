@@ -6,6 +6,7 @@ import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
 import dev.rabauer.quanta.backend.storage.FileNames;
 import dev.rabauer.quanta.backend.storage.FullTextSearchRepository;
+import dev.rabauer.quanta.backend.storage.MarkdownText;
 import dev.rabauer.quanta.backend.storage.TagLists;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -113,7 +114,7 @@ public class RetrievalService {
     }
 
     static String snippetOf(String chunkText) {
-        String text = chunkText.replaceAll("\\s+", " ").strip();
+        String text = MarkdownText.toPlainText(chunkText);
         if (text.length() <= SNIPPET_CHARS) {
             return text;
         }

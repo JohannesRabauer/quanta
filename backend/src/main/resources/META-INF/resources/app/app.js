@@ -1093,11 +1093,12 @@ function renderChat() {
         h('p', { text: plainSummary(m.content) }),
         m.sources && m.sources.length ? h('div', { class: 'msg-sources' },
           h('span', { class: 'msg-sources-label', text: 'Based on' }),
-          h('ul', { class: 'chips', 'aria-label': 'Source files' }, m.sources.map((s) => h('li', {},
+          h('ul', { class: 'chips', 'aria-label': 'Source files' }, m.sources.map((s, i) => h('li', {},
             h('button', {
               type: 'button', class: 'chip chip-neutral', title: s.path,
               onclick: () => navigate({ view: 'search', file: s.path }),
-            }, icon(fileIcon(s.name), 'icon-sm'), (s.name || fileName(s.path)) + (s.page ? `, p. ${s.page}` : ''))))))
+            }, icon(fileIcon(s.name), 'icon-sm'),
+            `[${i + 1}] ` + (s.name || fileName(s.path)) + (s.page ? `, p. ${s.page}` : ''))))))
           : h('p', { class: 'msg-sources-label', text: 'No matching files were found for this answer.' }))),
     chat.loading ? h('div', { class: 'msg msg-assistant msg-pending', 'aria-busy': 'true' },
       icon('loader', 'spin'), h('span', { text: 'Thinking… a local model can take a minute.' })) : null,

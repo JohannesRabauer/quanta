@@ -27,7 +27,6 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -76,10 +75,10 @@ class ChatResourceIT {
                 .then()
                 .statusCode(200)
                 .body("answer", is("Q3 revenue increased by 12 percent."))
-                .body("sources.name", contains("report.pdf", "follow-up.md"))
-                .body("sources.path", contains("/docs/report.pdf", "/docs/notes/follow-up.md"))
-                .body("sources[0].page", is(3))
-                .body("sources[1].page", nullValue());
+                // the answer cites nothing, so only the file whose excerpt contains it is listed
+                .body("sources.name", contains("report.pdf"))
+                .body("sources.path", contains("/docs/report.pdf"))
+                .body("sources[0].page", is(3));
 
         List<ChatMessage> modelMessages = captureModelMessages();
         assertEquals(2, modelMessages.size());
@@ -111,7 +110,7 @@ class ChatResourceIT {
     void chat_forwardsConversationHistoryForFollowUpQuestions() {
         when(embeddingService.searchChunks(anyString(), anyInt(), anyDouble(), isNull()))
                 .thenReturn(List.of(new ChunkHit("/docs/report.pdf", 1, 0, "Q3 revenue increased.", 0.9)));
-        when(chatModel.chat(anyList())).thenReturn(chatResponse("Revenue grew because enterprise renewals accelerated."));
+        when(chatModel.chat(anyList())).thenReturn(chatResponse("Revenue grew because enterprise renewals accelerated [1]."));
 
         given()
                 .contentType("application/json")
@@ -127,7 +126,7 @@ class ChatResourceIT {
                 .when().post("/chat")
                 .then()
                 .statusCode(200)
-                .body("answer", is("Revenue grew because enterprise renewals accelerated."))
+                .body("answer", is("Revenue grew because enterprise renewals accelerated [1]."))
                 .body("sources.name", contains("report.pdf"))
                 .body("sources.path", contains("/docs/report.pdf"));
 

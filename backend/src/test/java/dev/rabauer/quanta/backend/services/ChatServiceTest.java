@@ -20,6 +20,68 @@ class ChatServiceTest {
         return new ChatMessageRequest("assistant", c);
     }
 
+    private static final List<SourceDto> THREE_SOURCES = List.of(
+            new SourceDto("a.pdf", "/a.pdf", 1), new SourceDto("b.txt", "/b.txt", null),
+            new SourceDto("c.md", "/c.md", null));
+
+    @Test
+    void buildContext_givesAllExcerptsOfOneFileTheSameNumber_matchingTheSourceOrder() {
+        ChatService.Context context = ChatService.buildContext(List.of(
+                new ChunkHit("/a.pdf", 1, 0, "first", 0.9),
+                new ChunkHit("/b.txt", null, 0, "second", 0.8),
+                new ChunkHit("/a.pdf", 2, 1, "third", 0.7)), 10_000);
+
+        assertTrue(context.text().contains("[1] a.pdf, page 1\nfirst"));
+        assertTrue(context.text().contains("[2] b.txt\nsecond"));
+        assertTrue(context.text().contains("[1] a.pdf, page 2\nthird"));
+        assertEquals(List.of("/a.pdf", "/b.txt"), ChatService.sources(context.used()).stream().map(SourceDto::path).toList());
+    }
+
+    @Test
+    void cite_keepsOnlyCitedSources_andRenumbersInOrderOfFirstCitation() {
+        ChatService.CitedAnswer cited = ChatService.cite("Fee is 15% [3]. Shipping is free [1; 3].", THREE_SOURCES);
+
+        assertEquals("Fee is 15% [1]. Shipping is free [1, 2].", cited.answer());
+        assertEquals(List.of("/c.md", "/a.pdf"), cited.sources().stream().map(SourceDto::path).toList());
+    }
+
+    @Test
+    void cite_leavesBracketsOutsideTheSourceRangeAlone() {
+        ChatService.CitedAnswer cited = ChatService.cite("Built in [2024], see [2].", THREE_SOURCES);
+
+        assertEquals("Built in [2024], see [1].", cited.answer());
+        assertEquals(List.of("/b.txt"), cited.sources().stream().map(SourceDto::path).toList());
+    }
+
+    @Test
+    void cite_withoutCitations_keepsAllSources() {
+        ChatService.CitedAnswer cited = ChatService.cite("No citation here.", THREE_SOURCES);
+
+        assertEquals("No citation here.", cited.answer());
+        assertEquals(THREE_SOURCES, cited.sources());
+    }
+
+    @Test
+    void attribute_keepsOnlyFilesWhoseExcerptsContainTheAnswer() {
+        List<ChunkHit> used = List.of(
+                new ChunkHit("/a.pdf", 1, 0, "The Gangstaria starship: Length 1,240 meters, Crew Capacity 2,100", 0.8),
+                new ChunkHit("/b.txt", null, 0, "Spiral galaxy with a bright centre, the starship of dreams", 0.7),
+                new ChunkHit("/c.md", null, 0, "Founded in 2015 with 240 staff", 0.6));
+
+        List<SourceDto> kept = ChatService.attribute(
+                "The Gangstaria starship is 1,240 meters long and has a crew capacity of 2,100.", used, THREE_SOURCES);
+
+        assertEquals(List.of("/a.pdf"), kept.stream().map(SourceDto::path).toList());
+    }
+
+    @Test
+    void attribute_returnsNothingWhenTheAnswerIsNotInTheExcerpts() {
+        List<ChunkHit> used = List.of(new ChunkHit("/a.pdf", 1, 0, "Length 1,240 meters", 0.8));
+
+        assertTrue(ChatService.attribute("The documents do not say what your provider charges.", used,
+                THREE_SOURCES.subList(0, 1)).isEmpty());
+    }
+
     @Test
     void buildContext_numbersChunks_withFileAndPage() {
         ChatService.Context context = ChatService.buildContext(List.of(

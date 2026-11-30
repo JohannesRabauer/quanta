@@ -47,12 +47,12 @@ public class FullTextSearchRepository {
                 .toList();
     }
 
-    /** Drops the page markers of the extraction format and collapses whitespace. */
+    /** Plain text of the excerpt (no page markers or Markdown), keeping the {@code <mark>} highlights. */
     static String cleanHeadline(String headline) {
         if (headline == null) {
             return null;
         }
-        String cleaned = headline.replaceAll("<!--\\s*page\\s+\\d+\\s*-->", " ").replaceAll("\\s+", " ").strip();
+        String cleaned = MarkdownText.toPlainText(headline);
         return cleaned.isEmpty() ? null : cleaned;
     }
 }
