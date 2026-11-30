@@ -4,9 +4,14 @@ import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import dev.rabauer.quanta.backend.resources.TagCount;
+
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @ApplicationScoped
 public class FileMetadataRepository implements PanacheRepositoryBase<FileMetadata, String> {
@@ -97,6 +102,30 @@ public class FileMetadataRepository implements PanacheRepositoryBase<FileMetadat
 
         metadata.setTags(normalizeCommaSeparatedList(tags));
         return true;
+    }
+
+    /**
+     * All tags with the number of files carrying them, most used first. Tags are grouped case-insensitively;
+     * the first spelling seen is reported.
+     */
+    public List<TagCount> tagCounts() {
+        Map<String, String> spelling = new HashMap<>();
+        Map<String, Long> counts = new HashMap<>();
+        List<String> rows = getEntityManager()
+                .createQuery("select m.tags from FileMetadata m where m.tags is not null", String.class)
+                .getResultList();
+        for (String row : rows) {
+            for (String tag : new LinkedHashSet<>(parseCommaSeparatedList(row))) {
+                String key = tag.toLowerCase(Locale.ROOT);
+                spelling.putIfAbsent(key, tag);
+                counts.merge(key, 1L, Long::sum);
+            }
+        }
+        return counts.entrySet().stream()
+                .map(e -> new TagCount(spelling.get(e.getKey()), e.getValue()))
+                .sorted(Comparator.comparingLong(TagCount::count).reversed()
+                        .thenComparing(t -> t.tag().toLowerCase(Locale.ROOT)))
+                .toList();
     }
 
     public List<FileMetadata> findByTag(String tag) {

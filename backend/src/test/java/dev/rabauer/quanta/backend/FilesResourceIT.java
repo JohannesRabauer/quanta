@@ -164,6 +164,62 @@ class FilesResourceIT {
     }
 
     @Test
+    void tags_countsTagsCaseInsensitively_mostUsedFirst() {
+        persist(
+                new FileMetadata("/a.txt", 0L, "A", "Finance, tax", ""),
+                new FileMetadata("/b.txt", 0L, "B", "finance", ""),
+                new FileMetadata("/c.txt", 0L, "C", null, "")
+        );
+
+        given()
+                .when().get("/tags")
+                .then()
+                .statusCode(200)
+                .body("$.size()", is(2))
+                .body("[0].tag", is("Finance"))
+                .body("[0].count", is(2))
+                .body("[1].tag", is("tax"))
+                .body("[1].count", is(1));
+    }
+
+    @Test
+    void metadata_returnsFile_or404() {
+        persist(new FileMetadata("/docs/report.pdf", 1234L, "Annual report", "finance", "budget"));
+
+        given()
+                .queryParam("path", "/docs/report.pdf")
+                .when().get("/files/metadata")
+                .then()
+                .statusCode(200)
+                .body("name", is("report.pdf"))
+                .body("relations", is("budget"));
+
+        given()
+                .queryParam("path", "/docs/missing.pdf")
+                .when().get("/files/metadata")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
+    void original_refusesPathsQuantaDoesNotKnow() {
+        given()
+                .queryParam("path", System.getProperty("java.io.tmpdir"))
+                .when().get("/files/original")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
+    void extractionFiles_rejectsUnknownStatus() {
+        given()
+                .queryParam("status", "BOGUS")
+                .when().get("/extraction/files")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
     void updateTags_returnsNotFound_whenFileDoesNotExist() {
         given()
                 .queryParam("path", "/docs/missing.pdf")

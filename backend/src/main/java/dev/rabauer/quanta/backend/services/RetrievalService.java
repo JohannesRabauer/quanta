@@ -73,6 +73,17 @@ public class RetrievalService {
         return new ArrayList<>(byPath.values());
     }
 
+    /** Metadata of one file; files that are only extracted (not indexed) come back without summary/tags. */
+    public Optional<FileMetadataDto> findFile(String path) {
+        FileMetadata metadata = fileMetadataRepository.findById(path);
+        if (metadata != null) {
+            return Optional.of(entityToDto(metadata));
+        }
+        return Optional.ofNullable(extractionRepository.findById(path))
+                .map(e -> new FileMetadataDto(extractFileName(e.sourcePath), e.sourcePath, e.sourceLastModified,
+                        null, null, null));
+    }
+
     public List<FileMetadataDto> findFilesByTag(String tag) {
         return fileMetadataRepository.findByTag(tag).stream()
                 .map(this::entityToDto)

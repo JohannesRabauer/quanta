@@ -18,6 +18,19 @@ public class ExtractionRepository implements PanacheRepositoryBase<Extraction, S
                 ExtractionRef.class).getResultList();
     }
 
+    /** Rows with one of the given statuses (newest extraction first), without their text. */
+    public List<ExtractionListItem> listByStatus(java.util.Collection<ExtractionStatus> statuses, int limit) {
+        return getEntityManager().createQuery(
+                        "select new dev.rabauer.quanta.backend.extraction.ExtractionListItem("
+                                + "e.sourcePath, e.relativePath, e.status, e.error, e.method, e.extractedAt) "
+                                + "from Extraction e where e.status in :statuses "
+                                + "order by e.extractedAt desc nulls last, e.sourcePath",
+                        ExtractionListItem.class)
+                .setParameter("statuses", statuses)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
     public Map<ExtractionStatus, Long> countByStatus() {
         Map<ExtractionStatus, Long> counts = new EnumMap<>(ExtractionStatus.class);
         for (ExtractionStatus status : ExtractionStatus.values()) {
