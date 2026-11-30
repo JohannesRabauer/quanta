@@ -6,13 +6,14 @@ import dev.rabauer.quanta.backend.extraction.ExtractionRepository;
 import dev.rabauer.quanta.backend.extraction.ExtractionStatus;
 import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
+import dev.rabauer.quanta.backend.storage.TagLists;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -33,8 +34,16 @@ public class IndexingService {
 
     private static final Logger LOG = Logger.getLogger(IndexingService.class);
 
-    /** Maximum number of characters handed to the summarizer, tag service and embedding model. */
-    public static final int MAX_TEXT_CHARS = 12_000;
+    /**
+     * Version of the indexing recipe (prompts, chunking, normalisation). Files indexed with another version are
+     * re-indexed automatically; bump it whenever the output of indexing changes.
+     */
+    public static final int INDEX_VERSION = 3;
+
+    /** Maximum length of a stored summary. */
+    static final int MAX_SUMMARY_CHARS = 300;
+    static final int MAX_TAGS = 12;
+    static final int MAX_RELATIONS = 5;
 
     @Inject
     ExtractionRepository extractionRepository;
@@ -46,13 +55,18 @@ public class IndexingService {
     EmbeddingService embeddingService;
 
     @Inject
-    SummarizerService summarizerService;
+    DocumentAnalysisService documentAnalysisService;
 
+    /** Self reference (client proxy) so that background runs go through @ActivateRequestContext. */
     @Inject
-    TagAndRelationService tagAndRelationService;
+    IndexingService self;
 
     @ConfigProperty(name = "quanta.indexing.enabled", defaultValue = "true")
     boolean enabled;
+
+    /** Characters of the document handed to the summary/tag LLM call; must fit the chat model's num-ctx. */
+    @ConfigProperty(name = "quanta.indexing.analysis-max-chars", defaultValue = "10000")
+    int analysisMaxChars;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicInteger done = new AtomicInteger();
@@ -92,6 +106,9 @@ public class IndexingService {
      * while either text hash is unknown (rows from older versions), which avoids a mass re-index on upgrade.
      */
     private static boolean needsIndexing(ExtractionRef ref, FileMetadata existing) {
+        if (existing.getIndexVersion() == null || existing.getIndexVersion() != INDEX_VERSION) {
+            return true;
+        }
         if (!ref.contentSha256().equals(existing.getContentSha256())) {
             return true;
         }
@@ -102,7 +119,8 @@ public class IndexingService {
     /**
      * Pure selection logic.
      * <ul>
-     *   <li>index: DONE/CONFLICT extraction rows whose source or text hash differs from the one last indexed</li>
+     *   <li>index: DONE/CONFLICT extraction rows whose source or text hash or index version differs from the one
+     *       last indexed (all of them when forced)</li>
      *   <li>delete: metadata rows without an extraction row, or whose row is UNSUPPORTED/SKIPPED
      *       (FAILED rows keep their old metadata)</li>
      *   <li>rename: a to-be-deleted metadata row whose hash equals that of a to-be-indexed row that has no
@@ -110,6 +128,11 @@ public class IndexingService {
      * </ul>
      */
     static Plan plan(Collection<ExtractionRef> extractions, Collection<FileMetadata> metadata) {
+        return plan(extractions, metadata, false);
+    }
+
+    /** As {@link #plan(Collection, Collection)}; with {@code force} every indexable file is indexed again. */
+    static Plan plan(Collection<ExtractionRef> extractions, Collection<FileMetadata> metadata, boolean force) {
         Map<String, ExtractionRef> bySource = new HashMap<>();
         for (ExtractionRef ref : extractions) {
             bySource.put(ref.sourcePath(), ref);
@@ -125,7 +148,7 @@ public class IndexingService {
                 continue;
             }
             FileMetadata existing = metaByPath.get(ref.sourcePath());
-            if (existing == null || needsIndexing(ref, existing)) {
+            if (existing == null || force || needsIndexing(ref, existing)) {
                 toIndex.add(ref);
             }
         }
@@ -164,14 +187,6 @@ public class IndexingService {
         return new Plan(remainingToIndex, renames, toDelete);
     }
 
-    static String truncate(String text) {
-        return text.length() <= MAX_TEXT_CHARS ? text : text.substring(0, MAX_TEXT_CHARS);
-    }
-
-    public boolean isRunning() {
-        return running.get();
-    }
-
     public StatusView status() {
         return new StatusView(enabled, running.get(), currentFile, done.get(), total.get(), startedAt, finishedAt,
                 lastResult);
@@ -179,16 +194,45 @@ public class IndexingService {
 
     /** Runs the stage; returns null if another indexing run is already in progress. */
     public Result run() {
+        return run(false);
+    }
+
+    /** Runs the stage, optionally re-indexing every file; returns null if a run is already in progress. */
+    public Result run(boolean force) {
         if (!running.compareAndSet(false, true)) {
             LOG.debug("Indexing already in progress, skipping");
             return null;
         }
+        return runClaimed(force);
+    }
+
+    /** Starts a run in a background thread; false if one is already in progress or indexing is disabled. */
+    public boolean startAsync(boolean force) {
+        if (!enabled || !running.compareAndSet(false, true)) {
+            return false;
+        }
+        Thread.ofPlatform().name("quanta-indexing").daemon().start(() -> {
+            try {
+                self.runClaimed(force);
+            } catch (RuntimeException e) {
+                LOG.error("Indexing run failed", e);
+            }
+        });
+        return true;
+    }
+
+    /**
+     * Public (and invoked via {@link #self}) so the interceptor applies: a manually started run executes on a plain
+     * platform thread, where no request context exists.
+     */
+    @ActivateRequestContext
+    public Result runClaimed(boolean force) {
         startedAt = Instant.now();
         done.set(0);
         total.set(0);
         Result result = null;
         try {
-            result = doRun();
+            result = doRun(force);
             return result;
         } finally {
             currentFile = null;
@@ -198,9 +242,9 @@ public class IndexingService {
         }
     }
 
-    private Result doRun() {
-        Plan plan = plan(extractionRepository.listRefs(), fileMetadataRepository.listAll());
-        LOG.infof("Indexing run: %d to index, %d renamed, %d to delete",
+    private Result doRun(boolean force) {
+        Plan plan = plan(extractionRepository.listRefs(), fileMetadataRepository.listAll(), force);
+        LOG.infof("Indexing run%s: %d to index, %d renamed, %d to delete", force ? " (forced)" : "",
                 plan.toIndex().size(), plan.renames().size(), plan.toDelete().size());
         int indexed = 0, renamed = 0, deleted = 0, failed = 0, skipped = 0;
         total.set(plan.toDelete().size() + plan.renames().size() + plan.toIndex().size());
@@ -209,7 +253,7 @@ public class IndexingService {
             try {
                 FileMetadata meta = fileMetadataRepository.findById(path);
                 if (meta != null) {
-                    embeddingService.removeEmbedding(meta.getVectorUUID());
+                    embeddingService.removeFile(path);
                     fileMetadataRepository.deleteByPath(path);
                     deleted++;
                     LOG.infof("Removed index entry of vanished file %s", path);
@@ -259,8 +303,8 @@ public class IndexingService {
     }
 
     /**
-     * Rename handling: the metadata row (summary, tags, relations, vector UUID) is moved to the new
-     * path without calling the LLM. The embedding is replaced, because its stored segment text is the path.
+     * Rename handling: the metadata row (summary, tags, relations) is moved to the new path without calling the
+     * LLM. The chunks are replaced, because they carry the path in their metadata.
      */
     private boolean rename(Rename rename) {
         ExtractionRef ref = rename.target();
@@ -273,9 +317,8 @@ public class IndexingService {
         if (moved == null) {
             return false;
         }
-        embeddingService.removeEmbedding(moved.getVectorUUID());
-        embeddingService.embedFileWithContent(moved.getVectorUUID(), Path.of(ref.sourcePath()),
-                truncate(extraction.text), moved.getSummary());
+        embeddingService.removeFile(rename.oldPath());
+        embeddingService.indexFile(ref.sourcePath(), extraction.text);
         LOG.infof("Index entry moved: %s -> %s", rename.oldPath(), ref.sourcePath());
         return true;
     }
@@ -286,32 +329,60 @@ public class IndexingService {
             LOG.debugf("No text to index for %s", ref.sourcePath());
             return false;
         }
-        String content = truncate(extraction.text);
         LOG.infof("Indexing %s", ref.sourcePath());
 
-        FileMetadata metadata = fileMetadataRepository.ensure(ref.sourcePath());
-        String summary = summarizerService.summarize(content);
-        String tags = null;
-        String relations = null;
-        String analysis = tagAndRelationService.analyze(content);
-        if (analysis != null) {
-            tags = extractFromAnalysis(analysis, "Tags:");
-            relations = extractFromAnalysis(analysis, "Relations:");
-        }
-        // Remove the previous embedding first so a changed file never ends up with two vectors.
-        embeddingService.removeEmbedding(metadata.getVectorUUID());
-        embeddingService.embedFileWithContent(metadata.getVectorUUID(), Path.of(ref.sourcePath()), content, summary);
+        fileMetadataRepository.ensure(ref.sourcePath());
+        Analysis analysis = analyze(ref.sourcePath(), extraction.text);
+        // Replaces all previous chunks of the path, so a changed file never keeps stale vectors.
+        int chunks = embeddingService.indexFile(ref.sourcePath(), extraction.text);
+        LOG.debugf("Stored %d chunk(s) for %s", chunks, ref.sourcePath());
         fileMetadataRepository.markIndexed(ref.sourcePath(), extraction.contentSha256, extraction.textSha256,
-                extraction.sourceLastModified, summary, tags, relations);
+                extraction.sourceLastModified, analysis.summary(), analysis.tags(), analysis.relations(),
+                INDEX_VERSION);
         return true;
     }
 
-    static String extractFromAnalysis(String analysis, String prefix) {
-        for (String line : analysis.split("\n")) {
-            if (line.startsWith(prefix)) {
-                return line.substring(prefix.length()).trim();
+    /** Cleaned-up result of the analysis; every field may be null if the model produced nothing usable. */
+    record Analysis(String summary, String tags, String relations) {
+    }
+
+    /** Asks the LLM once (twice on failure); a file without usable analysis is still indexed for search. */
+    Analysis analyze(String path, String text) {
+        String input = Chunker.stripPageMarkers(text).strip();
+        if (input.length() > analysisMaxChars) {
+            input = input.substring(0, analysisMaxChars);
+        }
+        RuntimeException failure = null;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                DocumentAnalysisService.DocumentAnalysis raw = documentAnalysisService.analyze(input);
+                if (raw != null) {
+                    return new Analysis(cleanSummary(raw.summary()),
+                            TagLists.join(TagLists.clean(raw.tags(), MAX_TAGS, true)),
+                            TagLists.join(TagLists.clean(raw.relations(), MAX_RELATIONS, false)));
+                }
+            } catch (RuntimeException e) {
+                failure = e;
             }
         }
-        return null;
+        LOG.warnf(failure, "No usable summary/tags for %s; indexing it without them", path);
+        return new Analysis(null, null, null);
+    }
+
+    /** Plain text of at most {@link #MAX_SUMMARY_CHARS} characters, cut at a word boundary. */
+    static String cleanSummary(String summary) {
+        if (summary == null) {
+            return null;
+        }
+        String s = summary.replaceAll("[*_`#>]+", "").replaceAll("\\s+", " ").strip();
+        if (s.length() > MAX_SUMMARY_CHARS) {
+            s = s.substring(0, MAX_SUMMARY_CHARS);
+            int space = s.lastIndexOf(' ');
+            if (space > MAX_SUMMARY_CHARS / 2) {
+                s = s.substring(0, space);
+            }
+            s = s.strip();
+        }
+        return s.isEmpty() ? null : s;
     }
 }

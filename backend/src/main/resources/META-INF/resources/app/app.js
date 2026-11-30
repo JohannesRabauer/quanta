@@ -462,10 +462,27 @@ function renderResults() {
   markSelected();
 }
 
+/** Text with <mark>…</mark> highlights (from the server's full-text excerpt) as DOM nodes; never parsed as HTML. */
+function snippetNodes(text) {
+  const out = [];
+  const re = /<mark>(.*?)<\/mark>/gs;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(h('mark', { text: m[1] }));
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 function renderResult(r) {
   const name = r.name || fileName(r.path);
   const tags = parseList(r.tags);
   const meta = [];
+  if (r.page) meta.push(h('span', { text: `p. ${r.page}` }));
+  if (typeof r.score === 'number') meta.push(h('span', { title: 'Similarity of the best matching passage', text: `${Math.round(r.score * 100)}% match` }));
   if (r.lastModified) meta.push(h('span', { text: fmtDate(r.lastModified) }));
   for (const t of tags.slice(0, 3)) meta.push(h('span', { class: 'mini-tag', text: `#${t}` }));
   if (tags.length > 3) meta.push(h('span', { text: `+${tags.length - 3}` }));
@@ -479,6 +496,7 @@ function renderResult(r) {
     h('span', { class: 'result-path', title: r.path, text: shortFolder(r.path) || r.path }),
     r.summary ? h('span', { class: 'result-summary', text: plainSummary(r.summary) })
       : h('span', { class: 'result-summary pending', text: 'Not summarized yet' }),
+    r.snippet ? h('span', { class: 'result-snippet' }, snippetNodes(r.snippet)) : null,
     meta.length ? h('span', { class: 'result-meta' }, meta) : null));
 }
 
@@ -929,6 +947,11 @@ function renderPipeline() {
     type: 'button', class: 'btn btn-primary', id: 'run-btn', disabled: busy || !s.enabled,
     onclick: runExtraction,
   }, icon(busy ? 'loader' : 'play', busy ? 'spin' : ''), busy ? 'Running…' : 'Run pipeline now');
+  const reindexButton = h('button', {
+    type: 'button', class: 'btn', id: 'reindex-btn', disabled: busy || !(ix && ix.enabled),
+    title: 'Create summary, tags and embeddings of every file again (e.g. after changing models or prompts)',
+    onclick: runReindex,
+  }, icon('refresh'), 'Re-index all');
 
   const last = ix && ix.lastResult;
   const lastMeta = !ix || ix.running || !last ? null : h('div', {},
@@ -944,7 +967,7 @@ function renderPipeline() {
       h('div', {},
         h('h2', { id: 'run-title', text: busy ? 'Pipeline running' : 'Pipeline' }),
         h('p', { class: 'muted small', text: 'Runs automatically every 10 minutes: extraction first, then indexing of new and changed text.' })),
-      runButton),
+      h('div', { class: 'run-actions' }, runButton, reindexButton)),
     renderStage({
       id: 'stage-ext', step: '1', title: 'Extraction', s, error: state.statusError,
       runningText: (x) => `${numberFmt.format(x.done)} of ${plural(x.total, 'file')} checked`,
@@ -975,6 +998,19 @@ async function runExtraction() {
     toast('Pipeline run started');
   } catch (e) {
     toast(e.status === 409 ? e.message : `Could not start the run: ${e.message}`, true);
+  }
+  pollStatus();
+}
+
+async function runReindex() {
+  if (!window.confirm('Re-index all files? Summaries, tags and embeddings are created again. With a local model this can take a long time.')) return;
+  const btn = $('reindex-btn');
+  if (btn) btn.disabled = true;
+  try {
+    await api('/indexing/run?force=true', { method: 'POST' });
+    toast('Re-indexing started');
+  } catch (e) {
+    toast(e.status === 409 ? e.message : `Could not start re-indexing: ${e.message}`, true);
   }
   pollStatus();
 }
@@ -1061,7 +1097,7 @@ function renderChat() {
             h('button', {
               type: 'button', class: 'chip chip-neutral', title: s.path,
               onclick: () => navigate({ view: 'search', file: s.path }),
-            }, icon(fileIcon(s.name), 'icon-sm'), s.name || fileName(s.path))))))
+            }, icon(fileIcon(s.name), 'icon-sm'), (s.name || fileName(s.path)) + (s.page ? `, p. ${s.page}` : ''))))))
           : h('p', { class: 'msg-sources-label', text: 'No matching files were found for this answer.' }))),
     chat.loading ? h('div', { class: 'msg msg-assistant msg-pending', 'aria-busy': 'true' },
       icon('loader', 'spin'), h('span', { text: 'Thinking… a local model can take a minute.' })) : null,

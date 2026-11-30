@@ -573,3 +573,11 @@ input[type="text"]:focus, input[type="search"]:not(#q):focus { outline: none; bo
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   .skeleton-row { background: var(--surface-2); }
 }
+
+/* search result excerpt and pipeline actions */
+.result-snippet {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  margin-top: 2px; color: var(--muted); font-size: 0.8125rem; line-height: 1.4;
+}
+.result-snippet mark { background: var(--primary-soft); color: var(--primary-soft-text); border-radius: 2px; padding: 0 1px; }
+.run-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }

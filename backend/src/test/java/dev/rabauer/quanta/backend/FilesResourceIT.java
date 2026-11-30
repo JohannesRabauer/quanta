@@ -1,5 +1,6 @@
 package dev.rabauer.quanta.backend;
 
+import dev.rabauer.quanta.backend.services.ChunkHit;
 import dev.rabauer.quanta.backend.services.EmbeddingService;
 import dev.rabauer.quanta.backend.storage.FileMetadata;
 import dev.rabauer.quanta.backend.storage.FileMetadataRepository;
@@ -15,6 +16,10 @@ import java.util.List;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @QuarkusTest
@@ -32,6 +37,18 @@ class FilesResourceIT {
         QuarkusTransaction.requiringNew().run(() -> fileMetadataRepository.deleteAll());
     }
 
+    /** Vector search stub that, like the store, honours the path restriction pushed down by the filters. */
+    private void stubVector(String query, String... paths) {
+        List<ChunkHit> hits = new java.util.ArrayList<>();
+        for (int i = 0; i < paths.length; i++) {
+            hits.add(new ChunkHit(paths[i], null, i, "chunk of " + paths[i], 0.9 - i * 0.05));
+        }
+        when(embeddingService.searchChunks(eq(query), anyInt(), anyDouble(), any())).thenAnswer(inv -> {
+            java.util.Collection<String> only = inv.getArgument(3);
+            return hits.stream().filter(h -> only == null || only.contains(h.path())).toList();
+        });
+    }
+
     private void persist(FileMetadata... entities) {
         QuarkusTransaction.requiringNew().run(() -> {
             for (FileMetadata e : entities) {
@@ -46,7 +63,7 @@ class FilesResourceIT {
                 new FileMetadata("/docs/report.pdf", 1234L, "Annual report", "finance", ""),
                 new FileMetadata("/docs/notes.txt", 0L, "Meeting notes", "work", "")
         );
-        when(embeddingService.getSimilarFiles("report")).thenReturn(List.of("/docs/report.pdf"));
+        stubVector("report", "/docs/report.pdf");
 
         given()
                 .queryParam("prompt", "report")
@@ -63,7 +80,7 @@ class FilesResourceIT {
     @Test
     void searchFiles_returnsEmpty_whenNoEmbeddingMatches() {
         persist(new FileMetadata("/docs/report.pdf", 0L, "Annual report", "finance", ""));
-        when(embeddingService.getSimilarFiles("unrelated")).thenReturn(List.of());
+        stubVector("unrelated");
 
         given()
                 .queryParam("prompt", "unrelated")
@@ -79,7 +96,7 @@ class FilesResourceIT {
                 new FileMetadata("/a.txt", 0L, "Summary A", "tag-a", ""),
                 new FileMetadata("/b.txt", 0L, "Summary B", "tag-b", "")
         );
-        when(embeddingService.getSimilarFiles("query")).thenReturn(List.of("/b.txt", "/a.txt"));
+        stubVector("query", "/b.txt", "/a.txt");
 
         given()
                 .queryParam("prompt", "query")
@@ -123,7 +140,7 @@ class FilesResourceIT {
                 new FileMetadata("/docs/report.pdf", 0L, "Quarterly report", "finance", ""),
                 new FileMetadata("/docs/report.txt", 0L, "Quarterly report", "finance", "")
         );
-        when(embeddingService.getSimilarFiles("report")).thenReturn(List.of("/docs/report.pdf", "/docs/report.txt"));
+        stubVector("report", "/docs/report.pdf", "/docs/report.txt");
 
         given()
                 .queryParam("prompt", "report")
@@ -141,7 +158,7 @@ class FilesResourceIT {
                 new FileMetadata("/docs/old.txt", 1000L, "Old notes", "work", ""),
                 new FileMetadata("/docs/new.txt", 9000L, "New notes", "work", "")
         );
-        when(embeddingService.getSimilarFiles("notes")).thenReturn(List.of("/docs/old.txt", "/docs/new.txt"));
+        stubVector("notes", "/docs/old.txt", "/docs/new.txt");
 
         given()
                 .queryParam("prompt", "notes")

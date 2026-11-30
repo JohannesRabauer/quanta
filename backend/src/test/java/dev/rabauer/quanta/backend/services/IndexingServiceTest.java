@@ -15,6 +15,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -24,8 +25,7 @@ class IndexingServiceTest {
     private ExtractionRepository extractionRepository;
     private FileMetadataRepository fileMetadataRepository;
     private EmbeddingService embeddingService;
-    private SummarizerService summarizer;
-    private TagAndRelationService tagService;
+    private DocumentAnalysisService analysisService;
     private IndexingService service;
 
     @BeforeEach
@@ -33,14 +33,13 @@ class IndexingServiceTest {
         extractionRepository = mock(ExtractionRepository.class);
         fileMetadataRepository = mock(FileMetadataRepository.class);
         embeddingService = mock(EmbeddingService.class);
-        summarizer = mock(SummarizerService.class);
-        tagService = mock(TagAndRelationService.class);
+        analysisService = mock(DocumentAnalysisService.class);
         service = new IndexingService();
         service.extractionRepository = extractionRepository;
         service.fileMetadataRepository = fileMetadataRepository;
         service.embeddingService = embeddingService;
-        service.summarizerService = summarizer;
-        service.tagAndRelationService = tagService;
+        service.documentAnalysisService = analysisService;
+        service.analysisMaxChars = 10_000;
     }
 
     private static ExtractionRef ref(String path, String hash, ExtractionStatus status) {
@@ -50,6 +49,7 @@ class IndexingServiceTest {
     private static FileMetadata meta(String path, String hash) {
         FileMetadata m = new FileMetadata(path, 1L, "s", "t", "r");
         m.setContentSha256(hash);
+        m.setIndexVersion(IndexingService.INDEX_VERSION);
         return m;
     }
 
@@ -140,34 +140,65 @@ class IndexingServiceTest {
     }
 
     @Test
-    void truncate_limitsLength() {
-        assertEquals(IndexingService.MAX_TEXT_CHARS, IndexingService.truncate("x".repeat(50_000)).length());
-        assertEquals("short", IndexingService.truncate("short"));
+    void plan_outdatedIndexVersion_isReindexed_evenWithSameHashes() {
+        FileMetadata current = meta("/current", "h");
+        FileMetadata old = meta("/old", "h");
+        old.setIndexVersion(IndexingService.INDEX_VERSION - 1);
+        FileMetadata unversioned = meta("/unversioned", "h");
+        unversioned.setIndexVersion(null);
+
+        var plan = IndexingService.plan(
+                List.of(ref("/current", "h", ExtractionStatus.DONE), ref("/old", "h", ExtractionStatus.DONE),
+                        ref("/unversioned", "h", ExtractionStatus.DONE)),
+                List.of(current, old, unversioned));
+
+        assertEquals(List.of("/old", "/unversioned"), plan.toIndex().stream().map(ExtractionRef::sourcePath).toList());
     }
 
     @Test
-    void run_indexesFile_removesOldEmbeddingBeforeEmbedding_andTruncatesInput() {
+    void plan_force_reindexesEverythingIndexable_butStillDeletesOrphans() {
+        var plan = IndexingService.plan(
+                List.of(ref("/same", "h", ExtractionStatus.DONE), ref("/failed", "h", ExtractionStatus.FAILED)),
+                List.of(meta("/same", "h"), meta("/gone", "x")), true);
+
+        assertEquals(List.of("/same"), plan.toIndex().stream().map(ExtractionRef::sourcePath).toList());
+        assertEquals(List.of("/gone"), plan.toDelete());
+    }
+
+    @Test
+    void cleanSummary_stripsFormatting_andLimitsTo300CharsAtAWordBoundary() {
+        assertEquals("A heading and bold text", IndexingService.cleanSummary("## A heading\nand **bold** text"));
+        String cut = IndexingService.cleanSummary("word ".repeat(200));
+        assertTrue(cut.length() <= IndexingService.MAX_SUMMARY_CHARS);
+        assertTrue(cut.endsWith("word"));
+        assertEquals(null, IndexingService.cleanSummary("  "));
+        assertEquals(null, IndexingService.cleanSummary(null));
+    }
+
+    @Test
+    void run_indexesFile_withNormalisedAnalysis_andChunkedEmbedding() {
         String path = "/docs/a.txt";
-        String longText = "y".repeat(30_000);
+        String longText = "<!-- page 1 -->\n" + "y".repeat(30_000);
         when(extractionRepository.listRefs()).thenReturn(List.of(ref(path, "new", ExtractionStatus.DONE)));
         FileMetadata existing = meta(path, "old");
         when(fileMetadataRepository.listAll()).thenReturn(List.of(existing));
         when(fileMetadataRepository.ensure(path)).thenReturn(existing);
         when(extractionRepository.findById(path)).thenReturn(extraction(path, "new", longText));
-        when(summarizer.summarize(anyString())).thenReturn("sum");
-        when(tagService.analyze(anyString())).thenReturn("Tags: a, b\nRelations: c");
+        when(analysisService.analyze(anyString())).thenReturn(new DocumentAnalysisService.DocumentAnalysis(
+                "A summary", List.of("Alpha", "alpha", "#Beta", " "), List.of("Space Law", "Ship Design")));
+        when(embeddingService.indexFile(eq(path), anyString())).thenReturn(12);
 
         var result = service.run();
 
         assertEquals(1, result.indexed());
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
-        verify(summarizer).summarize(sent.capture());
-        assertEquals(IndexingService.MAX_TEXT_CHARS, sent.getValue().length());
-        verify(tagService).analyze(sent.getValue());
+        verify(analysisService).analyze(sent.capture());
+        assertEquals(10_000, sent.getValue().length(), "analysis input is cut to the configured size");
+        assertTrue(!sent.getValue().contains("<!--"), "page markers are not sent to the LLM");
         InOrder order = inOrder(embeddingService, fileMetadataRepository);
-        order.verify(embeddingService).removeEmbedding(existing.getVectorUUID());
-        order.verify(embeddingService).embedFileWithContent(eq(existing.getVectorUUID()), any(), anyString(), eq("sum"));
-        order.verify(fileMetadataRepository).markIndexed(path, "new", null, 42L, "sum", "a, b", "c");
+        order.verify(embeddingService).indexFile(path, longText);
+        order.verify(fileMetadataRepository).markIndexed(path, "new", null, 42L, "A summary", "alpha, beta",
+                "Space Law, Ship Design", IndexingService.INDEX_VERSION);
 
         var status = service.status();
         assertEquals(false, status.running());
@@ -176,6 +207,38 @@ class IndexingServiceTest {
         assertEquals(null, status.currentFile());
         assertEquals(result, status.lastResult());
         assertEquals(true, status.finishedAt() != null && !status.finishedAt().isBefore(status.startedAt()));
+    }
+
+    @Test
+    void run_force_indexesUnchangedFiles() {
+        when(extractionRepository.listRefs()).thenReturn(List.of(ref("/a", "h", ExtractionStatus.DONE)));
+        when(fileMetadataRepository.listAll()).thenReturn(List.of(meta("/a", "h")));
+        when(extractionRepository.findById("/a")).thenReturn(extraction("/a", "h", "text"));
+        when(analysisService.analyze(anyString()))
+                .thenReturn(new DocumentAnalysisService.DocumentAnalysis("s", List.of("t"), List.of("r")));
+
+        assertEquals(0, service.run().indexed());
+        assertEquals(1, service.run(true).indexed());
+    }
+
+    @Test
+    void analyze_retriesOnce_thenFallsBackToNoAnalysis() {
+        when(analysisService.analyze(anyString())).thenThrow(new RuntimeException("bad json"));
+
+        var analysis = service.analyze("/a", "text");
+
+        assertEquals(new IndexingService.Analysis(null, null, null), analysis);
+        verify(analysisService, times(2)).analyze("text");
+    }
+
+    @Test
+    void analyze_secondAttemptCanSucceed() {
+        when(analysisService.analyze(anyString())).thenThrow(new RuntimeException("bad json"))
+                .thenReturn(new DocumentAnalysisService.DocumentAnalysis("ok", List.of("T"), null));
+
+        var analysis = service.analyze("/a", "text");
+
+        assertEquals(new IndexingService.Analysis("ok", "t", null), analysis);
     }
 
     @Test
@@ -190,15 +253,17 @@ class IndexingServiceTest {
         when(extractionRepository.findById("/good")).thenReturn(extraction("/good", "h3", "text"));
         when(fileMetadataRepository.ensure(anyString()))
                 .thenAnswer(i -> new FileMetadata(i.getArgument(0), null, null, null, null));
-        when(summarizer.summarize(anyString())).thenThrow(new RuntimeException("llm down")).thenReturn("ok");
+        when(embeddingService.indexFile(eq("/bad"), anyString())).thenThrow(new RuntimeException("db down"));
+        when(analysisService.analyze(anyString()))
+                .thenReturn(new DocumentAnalysisService.DocumentAnalysis("ok", List.of(), List.of()));
 
         var result = service.run();
 
         assertEquals(1, result.failed());
         assertEquals(1, result.skipped());
         assertEquals(1, result.indexed());
-        verify(fileMetadataRepository, never()).markIndexed(eq("/bad"), any(), any(), any(), any(), any(), any());
-        verify(fileMetadataRepository).markIndexed(eq("/good"), eq("h3"), any(), any(), eq("ok"), any(), any());
+        verify(fileMetadataRepository, never()).markIndexed(eq("/bad"), any(), any(), any(), any(), any(), any(), anyInt());
+        verify(fileMetadataRepository).markIndexed(eq("/good"), eq("h3"), any(), any(), eq("ok"), any(), any(), anyInt());
     }
 
     @Test
@@ -211,7 +276,7 @@ class IndexingServiceTest {
         var result = service.run();
 
         assertEquals(1, result.deleted());
-        verify(embeddingService).removeEmbedding(gone.getVectorUUID());
+        verify(embeddingService).removeFile("/gone");
         verify(fileMetadataRepository).deleteByPath("/gone");
     }
 
@@ -227,8 +292,8 @@ class IndexingServiceTest {
         var result = service.run();
 
         assertEquals(1, result.renamed());
-        verifyNoInteractions(summarizer, tagService);
-        verify(embeddingService).removeEmbedding(moved.getVectorUUID());
-        verify(embeddingService).embedFileWithContent(eq(moved.getVectorUUID()), any(), eq("text"), eq("s"));
+        verifyNoInteractions(analysisService);
+        verify(embeddingService).removeFile("/old.pdf");
+        verify(embeddingService).indexFile("/new.pdf", "text");
     }
 }
