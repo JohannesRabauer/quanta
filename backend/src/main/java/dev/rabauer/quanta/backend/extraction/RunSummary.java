@@ -20,9 +20,4 @@ import java.time.Duration;
 public record RunSummary(int extracted, int unchanged, int renamed, int failed, int conflicts, int skipped,
                          int deleted, int orphans, int postponed, Duration duration, String error,
                          boolean deletionsSkipped) {
-
-    /** True if anything may have changed that a following indexing stage should pick up. */
-    public boolean hasChanges() {
-        return extracted > 0 || renamed > 0 || conflicts > 0 || deleted > 0;
-    }
 }

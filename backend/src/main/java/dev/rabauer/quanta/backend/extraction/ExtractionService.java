@@ -89,10 +89,6 @@ public class ExtractionService {
         return config.enabled();
     }
 
-    public boolean isRunning() {
-        return running.get();
-    }
-
     /** Starts a run in a background thread; false if disabled or a run is already in progress. */
     public boolean startAsync() {
         if (!config.enabled() || !running.compareAndSet(false, true)) {

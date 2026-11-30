@@ -118,7 +118,7 @@ If you need help with the backend, open an issue in the repository describing th
 
 ## License
 
-This project does not include an explicit license file in the repository root. Add a `LICENSE` file with the appropriate license before publishing or consult the project owner for the intended license.
+There is no licence file in this repository yet. Until one is added, no licence is granted; ask the project owner before reusing the code.
 
 ---
 
