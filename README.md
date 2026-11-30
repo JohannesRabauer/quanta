@@ -12,13 +12,10 @@ the [live coding sessions on YouTube](https://www.youtube.com/playlist?list=PLiY
 ```mermaid
 flowchart TD
 
-    subgraph Frontend [Frontend: Next.js]
-        UI[User Interface: Tailwind + shadcn/ui]
-        FEAPI[Fetch API / React Query]
-        UI --> FEAPI
-    end
+    Browser[Browser]
 
     subgraph Backend [Backend: Quarkus + Langchain4j]
+        UI[Web UI: static HTML/CSS/JS, no CDN]
         API[REST Endpoints]
         Service[Service Layer]
         Vector[Vector Store Connector]
@@ -40,7 +37,8 @@ flowchart TD
     end
 
     %% Connections
-    FEAPI --> API
+    Browser --> UI
+    Browser --> API
     Vector --> PG
     LLM --> Model
     Service --> PG
@@ -95,8 +93,8 @@ flowchart TD
 ## 🚀 Quick start
 
 The system supports two AI providers: **Ollama** (local models, no API key needed) and **OpenAI**.
-A base `docker-compose.yml` holds the shared services (db, backend, frontend); provider-specific
-overrides add the rest.
+A base `docker-compose.yml` holds the shared services (db, backend); provider-specific
+overrides add the rest. The web UI is served by the backend itself: open **http://localhost:8080**.
 
 ### With Ollama (local models)
 
@@ -104,7 +102,7 @@ overrides add the rest.
 docker compose -f docker-compose.yml -f docker-compose.ollama.yml up
 ```
 
-Starts the backend, frontend, database, and a local Ollama container with the configured models.
+Starts the backend (API + web UI on http://localhost:8080), the database, and a local Ollama container with the configured models.
 
 ### With OpenAI
 
@@ -171,7 +169,7 @@ docker compose -f docker-compose.yml -f docker-compose.ollama.yml up
 
 **Speed (6 GB VRAM)**: the 6 GB GPU cannot hold the vision model together with the others, so extraction runs over all pending files first, then indexing. Expect roughly 10-30 s per page; the first run over a big archive can take days. It is resumable (committed per file) and processes the newest files first.
 
-**Endpoints**: `POST /extraction/run` (trigger a run), `GET /extraction/status` (counts per status, current file, progress), `GET /searchFullText?q=...` (ranked Postgres full-text search). `GET /searchFiles` combines full-text and semantic hits.
+**Endpoints**: `POST /extraction/run` (trigger a run), `GET /extraction/status` (counts per status, current file, progress), `GET /extraction/files?status=FAILED,CONFLICT` (rows with a status, incl. error), `GET /extraction/file?path=` (one row incl. extracted text), `GET /searchFullText?q=...` (ranked Postgres full-text search). `GET /searchFiles` combines full-text and semantic hits. The **Pipeline** tab of the web UI shows all of this and has a "Run extraction now" button.
 
 Full details: [`docs/extraction-spec.md`](docs/extraction-spec.md).
 
@@ -181,15 +179,16 @@ Quanta (ai-file-search) is a local-first document search and retrieval system th
 
 - Watches a configured folder for new/changed files.
 - Chunks documents, computes embeddings, and stores vectors + metadata in PostgreSQL (with pgvector).
-- Exposes a REST API (Quarkus + Langchain4j) used by a Next.js frontend to perform semantic search and interactive queries.
+- Exposes a REST API (Quarkus + Langchain4j) and serves its own web UI (search, file details with extracted text, tags, pipeline status) from the same port.
+- Loads nothing from the internet in the browser: no CDN, web fonts or analytics.
 - Supports **Ollama** (local models, fully offline) and **OpenAI** as interchangeable AI providers.
 
-This repository contains the full-stack pieces (frontend, backend, database, and an Ollama container) and example init scripts for local use.
+This repository contains the full-stack pieces (backend with built-in UI, database, and an Ollama container) and example init scripts for local use.
 
 ## 📌 Current status
 
 - Backend: Quarkus-based service with watch/ingest, vector connector, and Langchain4j integration — actively maintained.
-- Frontend: Next.js app (app router) with a minimal UI to perform searches and display results.
+- UI: dependency-free HTML/CSS/JS served by Quarkus (`backend/src/main/resources/META-INF/resources/`), light + dark mode, responsive. Functional spec: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md).
 - Database: PostgreSQL with pgvector. Example data/init scripts are in `db/`.
 - AI: Ollama (local container) or OpenAI — switchable via Docker Compose overlay or Quarkus profile.
 
@@ -197,8 +196,7 @@ Status: development — the core features (ingestion, embedding, vector storage,
 
 ## 📁 What you'll find in this repo
 
-- `backend/` — Quarkus Java service, Docker build files, Maven wrapper.
-- `frontend/` — Next.js application, Tailwind and shadcn/ui usage, example pages.
+- `backend/` — Quarkus Java service incl. the web UI (`src/main/resources/META-INF/resources/`), Docker build files, Maven wrapper.
 - `db/` — Dockerfile and init SQL for PostgreSQL / pgvector.
 - `ollama/` — Ollama data and run scripts used by the local model container.
 - `resources/demo-files/` — Sample files (sci-fi / medieval) you can use to test ingestion.
@@ -233,17 +231,12 @@ docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --scale bac
 docker compose -f docker-compose.yml -f docker-compose.openai.yml up --scale backend=0
 ```
 
-### Frontend (Next.js)
+### Web UI
 
-1. Install dependencies and run the dev server:
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-2. The Next.js app runs at `http://localhost:3000` by default and will call the backend API (CORS set in backend configuration).
+The UI is plain HTML/CSS/JS in `backend/src/main/resources/META-INF/resources/` (`index.html`, `app/app.css`,
+`app/app.js`) — no Node.js, no build step. It is served by the backend at `http://localhost:8080/`; in
+`quarkus:dev` mode, changes to these files show up on browser reload. It only talks to the backend it is served
+from (same origin), so no CORS configuration is needed.
 
 ### Database
 
@@ -285,7 +278,7 @@ Contributions are welcome. If you plan to add features or fix bugs:
 
 1. Open an issue to discuss the change.
 2. Create a feature branch from `main`.
-3. Provide tests where appropriate (backend unit/integration tests or frontend test additions).
+3. Provide tests where appropriate (backend unit/integration tests; check UI changes in the browser in light and dark mode).
 4. Send a pull request referencing the issue.
 
 ## License

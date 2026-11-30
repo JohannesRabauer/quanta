@@ -157,6 +157,8 @@ The product is designed for individuals or small teams who want a private knowle
 
 ### Frontend experience
 
+The full, current list of UI functions is in [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md).
+
 1. The search screen must support URL-backed query state for reloads and sharing.
 2. The UI must avoid duplicate requests when the same search state is replayed from the URL.
 3. The UI must show loading feedback during active requests.
@@ -202,7 +204,7 @@ The product is designed for individuals or small teams who want a private knowle
 
 ```mermaid
 flowchart TD
-    User[User] --> Frontend[Next.js UI]
+    User[User] --> Frontend[Web UI served by Quarkus]
     Frontend --> API[Quarkus REST API]
     API --> Retrieval[Retrieval service]
     API --> Metadata[(File metadata table)]

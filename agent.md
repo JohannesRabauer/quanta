@@ -14,14 +14,14 @@
 - **Smart Ingestion**: Chunks documents, computes embeddings, stores vectors + metadata
 - **Semantic Search**: Natural language search powered by local LLM (Ollama)
 - **Local-First**: No cloud dependencies - runs entirely on local infrastructure
-- **Modern UI**: Next.js frontend with real-time search and metadata exploration
+- **Built-in web UI**: dependency-free HTML/CSS/JS served by Quarkus itself (search, details with extracted text, tags, pipeline status); no CDN assets. Spec: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md)
 
 ### Technology Stack
-- **Frontend**: Next.js 15.5.4 (App Router), React 19, Tailwind CSS 4, TypeScript
-- **Backend**: Quarkus 3.28.1, Java 21, Langchain4j 1.2.0
+- **UI**: static `index.html` + vanilla ES module + plain CSS in `backend/src/main/resources/META-INF/resources/` (no framework, no build step)
+- **Backend**: Quarkus 3.36, Java 21, quarkus-langchain4j 1.10
 - **Database**: PostgreSQL with pgvector extension
 - **AI/ML**: Ollama (local LLM), embedding models
-- **Build Tools**: Maven (backend), npm (frontend)
+- **Build Tools**: Maven
 - **Deployment**: Docker Compose
 
 ---
@@ -30,15 +30,15 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                     Frontend (Next.js)                      │
-│  - Search Interface                                         │
-│  - Results Display (List + Metadata Panel)                 │
-│  - Tag Management                                           │
+│            Browser: web UI served by the backend            │
+│  - Search, results + detail panel, extracted text           │
+│  - Tags overview + editing, pipeline status / run trigger   │
 └────────────────┬────────────────────────────────────────────┘
-                 │ REST API
+                 │ same origin: static files + REST API
 ┌────────────────▼────────────────────────────────────────────┐
 │                  Backend (Quarkus + Langchain4j)            │
-│  - FilesResource (REST endpoints)                           │
+│  - Web UI (META-INF/resources)                              │
+│  - FilesResource, ExtractionResource (REST endpoints)       │
 │  - FileWatcherService (monitors folder)                     │
 │  - Extraction stage (vision OCR -> .quanta.txt + DB text)   │
 │  - EmbeddingService (creates embeddings)                    │
@@ -65,7 +65,8 @@ ai-file-search/
 │   ├── src/main/java/dev/rabauer/quanta/backend/
 │   │   ├── resources/         # REST endpoints
 │   │   │   ├── FilesResource.java
-│   │   │   └── FileMetadataDto.java
+│   │   │   ├── FileMetadataDto.java
+│   │   │   └── TagCount.java
 │   │   ├── services/          # Business logic
 │   │   │   ├── FileWatcherService.java
 │   │   │   ├── EmbeddingService.java
@@ -76,35 +77,14 @@ ai-file-search/
 │   │   ├── storage/           # Database entities
 │   │   │   ├── FileMetadata.java
 │   │   │   └── FileMetadataRepository.java
-│   │   └── filters/           # HTTP filters
-│   │       └── CorsFilter.java
+│   │   └── extraction/        # Extraction stage + ExtractionResource
 │   ├── src/main/resources/
-│   │   └── application.properties
+│   │   ├── application.properties
+│   │   └── META-INF/resources/ # Web UI (served at /)
+│   │       ├── index.html     # Shell, icon sprite, theme bootstrap
+│   │       └── app/           # app.js (vanilla ES module), app.css, favicon.svg
 │   ├── pom.xml               # Maven dependencies
 │   └── Dockerfile.with-build
-│
-├── frontend/                  # Next.js frontend
-│   ├── app/
-│   │   ├── components/       # React components
-│   │   │   ├── SearchBar.tsx
-│   │   │   ├── ResultCard.tsx
-│   │   │   ├── MetadataPanel.tsx  # NEW: Collapsible metadata panel
-│   │   │   ├── TagList.tsx
-│   │   │   ├── RelationList.tsx
-│   │   │   ├── EditTagsForm.tsx
-│   │   │   ├── LoadingState.tsx
-│   │   │   └── EmptyState.tsx
-│   │   ├── hooks/
-│   │   │   └── useFileSearch.ts   # Main search logic hook
-│   │   ├── types/
-│   │   │   └── index.ts           # TypeScript interfaces
-│   │   ├── lib/
-│   │   │   └── utils.ts           # Helper functions
-│   │   ├── page.tsx              # Main page (NEW: Modern split-pane layout)
-│   │   ├── layout.tsx
-│   │   └── globals.css           # NEW: Modern styling
-│   ├── package.json
-│   └── Dockerfile
 │
 ├── db/                        # Database setup
 │   ├── Dockerfile
@@ -139,42 +119,22 @@ Full spec: `docs/extraction-spec.md`. Key points:
 
 ## 🔌 API Endpoints
 
-### Base URL
-- **Development (local)**: `http://localhost:8080`
-- **Docker**: `http://localhost:8080`
+Base URL: `http://localhost:8080` (Docker; the web UI is served from the same origin at `/`).
+OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 
-### Endpoints
-
-#### `GET /api/files/search`
-Search for files using semantic search.
-
-**Query Parameters**:
-- `query` (string, required): Natural language search query
-
-**Response**: `200 OK`
-```json
-[
-  {
-    "name": "filename.txt",
-    "path": "/full/path/to/file",
-    "hash": "sha256hash",
-    "summary": "AI-generated summary of the file",
-    "tags": "tag1, tag2, tag3",
-    "relations": "related-topic-1, related-topic-2",
-    "size": 1024,
-    "last_modified": "2026-03-22T10:00:00Z"
-  }
-]
-```
-
-#### `PUT /api/files/tags`
-Update tags for a specific file.
-
-**Query Parameters**:
-- `path` (string, required): Full file path
-- `tags` (string, required): Comma-separated tags
-
-**Response**: `204 No Content`
+| Method & path | Purpose |
+|---|---|
+| `GET /searchFiles?prompt=` | Hybrid search: full-text hits first, then semantic hits → `FileMetadataDto[]` (`name`, `path`, `lastModified` epoch ms, `summary`, `tags`, `relations`; tags/relations comma-separated) |
+| `GET /searchFullText?q=` | Ranked Postgres full-text search only (German + English) |
+| `GET /searchByTag?tag=` | Files carrying the tag (case-insensitive) |
+| `GET /tags` | All tags with file counts `[{tag, count}]`, most used first |
+| `GET /files/metadata?path=` | One `FileMetadataDto` (also for extracted-but-not-indexed files); 404 if unknown |
+| `GET /files/original?path=` | The original file (only paths known to Quanta); PDFs/images/text inline, HTML/SVG/XML as plain text, others as download, sandbox CSP |
+| `POST /updateTags?path=` | Body `text/plain` comma-separated tags; 404 if the file has no metadata row yet |
+| `POST /extraction/run` | Start an extraction run: 202, or 409 with a plain-text reason (already running / disabled) |
+| `GET /extraction/status` | `{enabled, running, currentFile, done, total, startedAt, counts{DONE,FAILED,UNSUPPORTED,SKIPPED,CONFLICT}}` |
+| `GET /extraction/files?status=FAILED,CONFLICT&limit=200` | Extraction rows with these statuses (no text), newest first |
+| `GET /extraction/file?path=` | One extraction row incl. `text`, `method`, `model`, `pageCount`, `outputPath`, `error`; 404 if unknown |
 
 ---
 
@@ -183,67 +143,42 @@ Update tags for a specific file.
 ### Starting the Full Stack
 
 ```bash
-# Start everything (builds all containers)
-docker compose up --build
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --build
 
-# Services will be available at:
-# - Frontend: http://localhost:3001
-# - Backend API: http://localhost:8080
+# Services:
+# - Web UI + API: http://localhost:8080
 # - Database: localhost:15432
 # - Ollama: localhost:11434
 ```
 
 ### Local Development (Recommended)
 
-#### Backend Development
 ```bash
-# Start database, Ollama, and frontend (skip backend container)
-docker compose up --scale backend=0
+# Start database and Ollama (skip the backend container)
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up --scale backend=0
 
-# In a separate terminal, run backend locally
+# In a separate terminal, run the backend locally (serves the UI too)
 cd backend
 ./mvnw quarkus:dev
-
-# Backend runs at: http://localhost:8080
-# Hot reload enabled - code changes apply automatically
+# http://localhost:8080 — Java and UI file changes apply on reload
 ```
 
-#### Frontend Development
-```bash
-# Install dependencies
-cd frontend
-npm install
-
-# Start dev server
-npm run dev
-
-# Frontend runs at: http://localhost:3000 (or next available port)
-# Hot reload enabled
-```
+The UI lives in `backend/src/main/resources/META-INF/resources/`. There is no Node.js toolchain: edit
+`app/app.js` / `app/app.css` and reload. Keep it dependency-free and offline (no CDN, no web fonts);
+insert dynamic content only as text nodes (the `h()` helper), never via `innerHTML`.
 
 ### Building for Production
 
 ```bash
-# Backend
 cd backend
 ./mvnw clean package
-
-# Frontend
-cd frontend
-npm run build
-npm start
 ```
 
 ### Running Tests
 
 ```bash
-# Backend tests
 cd backend
 ./mvnw test
-
-# Frontend linting
-cd frontend
-npm run lint
 ```
 
 ---
@@ -259,12 +194,8 @@ Key settings:
 - File watch directory path
 - Logging levels
 
-### Frontend Configuration
-File: `frontend/package.json` and environment variables
-
-Key settings:
-- API base URL (defaults to `http://localhost:8080`)
-- Build configuration (Turbopack enabled)
+### UI Configuration
+None. The UI calls the API on the same origin with relative URLs, so no API base URL and no CORS settings are needed.
 
 ### Docker Compose Environment Variables
 File: `docker-compose.yml`
@@ -273,7 +204,7 @@ Services configured:
 - **ollama**: GPU support, model persistence
 - **db**: PostgreSQL with pgvector, custom port 15432
 - **backend**: Connected to db and Ollama
-- **frontend**: Exposed on port 3001
+- The backend serves the web UI on port 8080
 
 ---
 
@@ -299,33 +230,23 @@ Stores file information and embeddings.
 
 ---
 
-## 🎨 Frontend Architecture (Recent Update)
+## 🎨 Web UI Architecture
 
-### Modern UI Features (March 2026 Update)
-The UI was recently modernized with:
+Full functional spec and design decisions: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md).
 
-1. **Split-Pane Layout**:
-   - Left: Compact file list (filename, path, size)
-   - Right: Collapsible metadata panel (shows when file selected)
-
-2. **Key Components**:
-   - `ResultCard.tsx`: Compact list item with selection state
-   - `MetadataPanel.tsx`: Detailed file view (summary, tags, relations, metadata)
-   - `SearchBar.tsx`: Modern search input with icon
-   - `useFileSearch.ts`: Custom hook managing search state
-
-3. **Design System**:
-   - Color scheme: Cyan accents (#06b6d4) on dark background
-   - Tailwind CSS 4 utility classes
-   - Smooth transitions and hover effects
-   - Custom scrollbars
-   - Responsive design (mobile-first)
-
-### State Management
-- React hooks for local state
-- No external state management library
-- Search results stored in component state
-- Selected file tracked for metadata panel display
+- `index.html`: header (search field with All/Exact mode, pipeline status pill, theme toggle), tabs
+  (Search / Tags / Pipeline), an inline SVG icon sprite, and a tiny inline script that applies the stored theme
+  before first paint.
+- `app/app.js`: one ES module. State lives in a plain `state` object and the URL (`?q=&mode=exact`, `?tag=`,
+  `?view=tags|pipeline`, `&file=` for the selected file); `render()` derives the DOM from it. Stale search
+  responses are ignored via a sequence number. Pipeline status is polled every 3 s while running, 30 s otherwise,
+  paused while the tab is hidden.
+- `app/app.css`: semantic colour tokens on `:root`, dark values under `prefers-color-scheme: dark` (unless
+  `data-theme="light"`) and `[data-theme="dark"]`; flat style, teal primary, system font stack; the detail panel
+  is a sticky side pane at >= 960 px and a full-screen sheet below.
+- Accessibility: skip link, landmarks, `aria-live` result count and toasts, visible focus, keyboard shortcuts
+  (`/` or `Ctrl+K` focuses search, Up/Down in results, Enter/Esc in the tag editor, Esc closes the mobile sheet),
+  `prefers-reduced-motion` respected.
 
 ---
 
@@ -341,11 +262,10 @@ The UI was recently modernized with:
 2. Adjust embedding similarity threshold
 3. Modify query preprocessing in Langchain4j integration
 
-### Adding New UI Component
-1. Create component in `frontend/app/components/`
-2. Add TypeScript types in `frontend/app/types/`
-3. Import and use in `page.tsx`
-4. Update CSS in `globals.css` if needed
+### Adding New UI Functionality
+1. Add the function to `docs/frontend-functional-spec.md`
+2. Add a render function in `backend/src/main/resources/META-INF/resources/app/app.js` (build DOM with `h()`)
+3. Style it in `app/app.css` with the existing tokens only; check light and dark mode, 375 px width, keyboard use
 
 ### Changing AI Models
 1. Update Ollama model in `ollama/init/run_ollama.sh`
@@ -361,10 +281,9 @@ The UI was recently modernized with:
 - Verify Ollama is accessible: `curl http://localhost:11434`
 - Check logs: `docker logs backend-quanta`
 
-### Frontend can't connect to backend
-- Verify backend is running on port 8080
-- Check CORS configuration in `CorsFilter.java`
-- Inspect browser console for errors
+### UI shows "Server not reachable"
+- Verify the backend is running on port 8080 (the UI is served by it; an open tab may outlive the server)
+- Inspect the browser console / network tab for failing API calls
 
 ### Database connection issues
 - Ensure port 15432 is not in use
@@ -381,7 +300,7 @@ The UI was recently modernized with:
 ## 🔐 Security Notes
 
 - Default database password is `not-secure` - **CHANGE FOR PRODUCTION**
-- CORS is configured to allow all origins in development
+- No CORS headers are sent: the UI is same-origin, so other websites cannot read the API from a browser
 - No authentication/authorization implemented yet
 - File paths are exposed in API responses
 - Consider adding rate limiting for production use
@@ -397,12 +316,8 @@ The UI was recently modernized with:
 - **Apache Tika**: Document text extraction
 - **Hibernate ORM**: Database interaction
 
-### Frontend
-- **Next.js 15**: React framework with App Router
-- **React 19**: UI library
-- **Tailwind CSS 4**: Utility-first CSS framework
-- **TypeScript 5**: Type safety
-- **Turbopack**: Fast bundler (enabled)
+### UI
+- None: plain HTML, CSS and JavaScript served by Quarkus
 
 ---
 
@@ -415,26 +330,22 @@ The UI was recently modernized with:
 - Tag extraction and management
 - Summary generation
 - Related topics/entities extraction
-- Modern split-pane UI with metadata panel
+- Built-in web UI: hybrid search, details with extracted text and original file, tag overview/editing, pipeline status and run trigger, light/dark mode
 - Docker-based deployment
 
 ### 🚧 Known Limitations
 - No user authentication
 - Single-user system
 - Limited file format support (text-based primarily)
-- No file preview/viewer
 - Basic error handling
 - No search history
 - No pagination for large result sets
 
 ### 💡 Potential Improvements
-- Add file preview functionality
 - Implement user authentication
 - Add search filters (date range, file type, size)
 - Pagination for search results
 - Export search results
-- Dark/light theme toggle
-- Keyboard shortcuts
 - Advanced query syntax
 - File upload via UI
 
@@ -485,6 +396,6 @@ See repository root for license details.
 
 ---
 
-**Last Updated**: March 22, 2026  
+**Last Updated**: November 30, 2026  
 **Version**: 1.0.0-SNAPSHOT  
 **Maintainer**: AI File Search Team

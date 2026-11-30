@@ -155,5 +155,5 @@ hash.
 
 ## Out of scope for now
 
-HEIC support, handwriting-specific models, a frontend view for extraction status, a second
+HEIC support, handwriting-specific models, a second
 verification pass for low-confidence pages.
