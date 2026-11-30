@@ -440,6 +440,14 @@ input[type="text"]:focus, input[type="search"]:not(#q):focus { outline: none; bo
 .run-state { display: flex; align-items: center; gap: 12px; }
 .run-state h2 { font-size: 1.125rem; }
 .run-state .state-icon { width: 44px; height: 44px; border-radius: 12px; }
+.stage { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
+.stage h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1rem; }
+.stage-step {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--primary-soft); color: var(--primary-soft-text); font-size: 0.75rem; font-weight: 700;
+}
+.stage-state { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); }
+.stage .state-icon { width: 40px; height: 40px; border-radius: 12px; }
 .progress { height: 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
 .progress-bar { height: 100%; background: var(--primary); border-radius: 999px; transition: width 400ms var(--ease); }
 .progress.indeterminate .progress-bar { width: 35% !important; animation: indeterminate 1.4s var(--ease) infinite; }

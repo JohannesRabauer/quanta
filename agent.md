@@ -133,6 +133,7 @@ OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 | `POST /updateTags?path=` | Body `text/plain` comma-separated tags; 404 if the file has no metadata row yet |
 | `POST /extraction/run` | Start an extraction run: 202, or 409 with a plain-text reason (already running / disabled) |
 | `GET /extraction/status` | `{enabled, running, currentFile, done, total, startedAt, counts{DONE,FAILED,UNSUPPORTED,SKIPPED,CONFLICT}}` |
+| `GET /indexing/status` | `{enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult}` of the indexing stage, which runs after every extraction run |
 | `GET /extraction/files?status=FAILED,CONFLICT&limit=200` | Extraction rows with these statuses (no text), newest first |
 | `GET /extraction/file?path=` | One extraction row incl. `text`, `method`, `model`, `pageCount`, `outputPath`, `error`; 404 if unknown |
 

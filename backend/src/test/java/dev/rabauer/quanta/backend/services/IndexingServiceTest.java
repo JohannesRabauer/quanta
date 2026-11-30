@@ -168,6 +168,14 @@ class IndexingServiceTest {
         order.verify(embeddingService).removeEmbedding(existing.getVectorUUID());
         order.verify(embeddingService).embedFileWithContent(eq(existing.getVectorUUID()), any(), anyString(), eq("sum"));
         order.verify(fileMetadataRepository).markIndexed(path, "new", null, 42L, "sum", "a, b", "c");
+
+        var status = service.status();
+        assertEquals(false, status.running());
+        assertEquals(1, status.done());
+        assertEquals(1, status.total());
+        assertEquals(null, status.currentFile());
+        assertEquals(result, status.lastResult());
+        assertEquals(true, status.finishedAt() != null && !status.finishedAt().isBefore(status.startedAt()));
     }
 
     @Test

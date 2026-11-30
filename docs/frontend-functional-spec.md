@@ -63,7 +63,8 @@ internet — no CDN scripts, no web fonts, no analytics.
 |---|---|---|
 | E1 | Status indicator in the header: idle / running (with done/total) / disabled; polls `GET /extraction/status` (every 3 s while running, every 30 s otherwise, paused while the tab is hidden) | **NEW** |
 | E2 | Status page/panel: counts per status DONE, FAILED, UNSUPPORTED, SKIPPED, CONFLICT; running flag, current file, progress bar done/total, run started at | **NEW** |
-| E3 | "Run extraction now" button → `POST /extraction/run`; 202 → "Run started", 409 → show the server's reason (already running / disabled); button disabled while running | **NEW** |
+| E2b | Indexing stage (summary, tags, embeddings) shown as its own step after extraction: running/idle/off, progress done/total, current file, last run result (indexed / moved / removed / failed); the header pill says "Indexing n / m" while it runs | **NEW**, **API NEW** `GET /indexing/status` |
+| E3 | "Run pipeline now" button (extraction, then indexing) → `POST /extraction/run`; 202 → "Run started", 409 → show the server's reason (already running / disabled); button disabled while running | **NEW** |
 | E4 | List of files with a problem status (FAILED, CONFLICT; also UNSUPPORTED, SKIPPED on demand) with relative path, error message, extracted-at; click opens the file detail | **NEW**, **API NEW** `GET /extraction/files?status=&limit=` |
 | E5 | Short explanation of what each status means (e.g. CONFLICT = source changed after the `.quanta.txt` was edited by hand) | **NEW** |
 
@@ -108,6 +109,8 @@ file upload, pagination (backend returns at most a few dozen results), i18n of t
   project). Fonts: system font stack (`system-ui`, `Segoe UI`, …) and `ui-monospace` for paths.
 - New read-only endpoints (all JSON):
   - `GET /tags` → `[{ "tag": "finance", "count": 4 }]`, sorted by count desc, then name.
+  - `GET /indexing/status` → `{ enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult{indexed, renamed, deleted, failed, skipped} }`;
+    `total` counts the planned steps (deletions, renames, files to index) and is 0 while the run is planning.
   - `GET /extraction/files?status=FAILED&limit=200` → `[{ sourcePath, relativePath, status, error, method, extractedAt }]`.
   - `GET /extraction/file?path=` → `{ sourcePath, relativePath, status, method, model, pageCount, extractedAt, outputPath, error, text }`; 404 if unknown.
   - `GET /files/metadata?path=` → one `FileMetadataDto` (also for extracted-but-not-indexed files),

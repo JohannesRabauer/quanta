@@ -24,6 +24,7 @@ const state = {
   results: null, loading: false, error: null,
   selected: null,
   status: null, statusError: null,
+  indexing: null, indexingError: null,
   tags: null, tagsError: null,
   problemFilter: 'FAILED,CONFLICT', problems: null, problemsError: null,
 };
@@ -715,19 +716,18 @@ function renderTags() {
 // ------------------------------------------------------------------ pipeline
 
 let pollTimer = null;
+const anyRunning = () => !!((state.status && state.status.running) || (state.indexing && state.indexing.running));
+
 async function pollStatus() {
   clearTimeout(pollTimer);
-  const wasRunning = state.status && state.status.running;
-  try {
-    state.status = await api('/extraction/status');
-    state.statusError = null;
-  } catch (e) {
-    state.statusError = e;
-  }
+  const wasRunning = anyRunning();
+  const [ext, idx] = await Promise.allSettled([api('/extraction/status'), api('/indexing/status')]);
+  if (ext.status === 'fulfilled') { state.status = ext.value; state.statusError = null; } else state.statusError = ext.reason;
+  if (idx.status === 'fulfilled') { state.indexing = idx.value; state.indexingError = null; } else state.indexingError = idx.reason;
   renderStatusPill();
   if (state.view === 'pipeline') {
     renderPipeline();
-    if (wasRunning && state.status && !state.status.running) loadProblems();
+    if (wasRunning && !anyRunning()) loadProblems();
   }
   if (state.view === 'search' && !state.q && !state.tag && !state.loading && !state.error) renderResults();
   scheduleNextPoll();
@@ -735,18 +735,23 @@ async function pollStatus() {
 function scheduleNextPoll() {
   clearTimeout(pollTimer);
   if (document.hidden) return;
-  const running = state.status && state.status.running;
-  pollTimer = setTimeout(pollStatus, running ? 3000 : 30000);
+  pollTimer = setTimeout(pollStatus, anyRunning() ? 3000 : 30000);
+}
+
+function progressText(verb, s) {
+  return s.total ? `${verb} ${numberFmt.format(s.done)} / ${numberFmt.format(s.total)}` : `${verb}…`;
 }
 
 function renderStatusPill() {
   const pill = $('status-pill');
   const label = $('status-pill-label');
   const s = state.status;
+  const ix = state.indexing;
   let text;
   let st;
   if (!s) { text = state.statusError ? 'Server not reachable' : 'Checking pipeline…'; st = state.statusError ? 'error' : ''; }
-  else if (s.running) { text = s.total ? `Extracting ${numberFmt.format(s.done)} / ${numberFmt.format(s.total)}` : 'Extracting…'; st = 'running'; }
+  else if (s.running) { text = progressText('Extracting', s); st = 'running'; }
+  else if (ix && ix.running) { text = progressText('Indexing', ix); st = 'running'; }
   else if (!s.enabled) { text = 'Extraction off'; st = ''; }
   else {
     const problems = (s.counts?.FAILED || 0) + (s.counts?.CONFLICT || 0);
@@ -758,8 +763,37 @@ function renderStatusPill() {
   pill.setAttribute('aria-label', `Pipeline status: ${text}. Open pipeline view.`);
 }
 
+/** One pipeline stage (extraction or indexing): state line, progress bar, current file, timing. */
+function renderStage({ id, step, title, s, error, runningText, idleText, disabledText, meta }) {
+  if (!s) {
+    return h('div', { class: 'stage', role: 'group', 'aria-labelledby': `${id}-title` },
+      h('div', { class: 'run-state' },
+        h('div', { class: 'state-icon err' }, icon('alert')),
+        h('div', {}, h('h3', { id: `${id}-title` }, h('span', { class: 'stage-step', text: step }), title),
+          h('p', { class: 'muted small', text: error ? error.message : 'Loading…' }))));
+  }
+  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+  const text = s.running ? (s.total ? `${runningText(s)} (${pct} %)` : 'Preparing…') : s.enabled ? idleText : disabledText;
+  return h('div', { class: 'stage', role: 'group', 'aria-labelledby': `${id}-title` },
+    h('div', { class: 'run-state' },
+      h('div', { class: 'state-icon' }, icon(s.running ? 'loader' : s.enabled ? 'check' : 'ban', s.running ? 'spin' : '')),
+      h('div', {},
+        h('h3', { id: `${id}-title` }, h('span', { class: 'stage-step', text: step }), title,
+          h('span', { class: 'stage-state', text: s.running ? 'Running' : s.enabled ? 'Idle' : 'Off' })),
+        h('p', { class: 'muted small', text }))),
+    s.running ? h('div', {
+      class: `progress${s.total ? '' : ' indeterminate'}`, role: 'progressbar', 'aria-label': `${title} progress`,
+      'aria-valuemin': '0', 'aria-valuemax': String(s.total || 0), 'aria-valuenow': String(s.done || 0),
+    }, h('div', { class: 'progress-bar', style: `width:${pct}%` })) : null,
+    h('div', { class: 'run-meta' },
+      s.running ? h('div', {}, h('span', { text: 'Current file' }), h('span', { class: 'mono', text: s.currentFile || '—' })) : null,
+      s.startedAt ? h('div', {}, h('span', { text: s.running ? 'Started' : 'Last run started' }), h('span', { text: fmtDate(s.startedAt, true) })) : null,
+      meta || null));
+}
+
 function renderPipeline() {
   const s = state.status;
+  const ix = state.indexing;
   const runBox = $('pipeline-run');
   const countsBox = $('pipeline-counts');
   if (!s) {
@@ -769,31 +803,40 @@ function renderPipeline() {
     mount(countsBox);
     return;
   }
-  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
-  const stateTitle = s.running ? 'Extraction running' : s.enabled ? 'Idle' : 'Extraction disabled';
-  const stateText = s.running ? (s.total ? `${numberFmt.format(s.done)} of ${plural(s.total, 'file')} checked (${pct} %)` : 'Collecting files…')
-    : s.enabled ? 'Runs automatically every 10 minutes; new and changed files are picked up then.' : 'Set quanta.extraction.enabled=true to extract new files.';
-
+  const busy = anyRunning();
   const runButton = h('button', {
-    type: 'button', class: 'btn btn-primary', id: 'run-btn', disabled: s.running || !s.enabled,
+    type: 'button', class: 'btn btn-primary', id: 'run-btn', disabled: busy || !s.enabled,
     onclick: runExtraction,
-  }, icon(s.running ? 'loader' : 'play', s.running ? 'spin' : ''), s.running ? 'Running…' : 'Run extraction now');
+  }, icon(busy ? 'loader' : 'play', busy ? 'spin' : ''), busy ? 'Running…' : 'Run pipeline now');
 
-  const progress = s.running ? h('div', {
-    class: `progress${s.total ? '' : ' indeterminate'}`, role: 'progressbar', 'aria-label': 'Extraction progress',
-    'aria-valuemin': '0', 'aria-valuemax': String(s.total || 0), 'aria-valuenow': String(s.done || 0),
-  }, h('div', { class: 'progress-bar', style: `width:${pct}%` })) : null;
+  const last = ix && ix.lastResult;
+  const lastMeta = !ix || ix.running || !last ? null : h('div', {},
+    h('span', { text: `Last run finished ${fmtDate(ix.finishedAt, true)}` }),
+    h('span', {
+      text: [`${numberFmt.format(last.indexed)} indexed`, last.renamed ? `${numberFmt.format(last.renamed)} moved` : null,
+        last.deleted ? `${numberFmt.format(last.deleted)} removed` : null, last.failed ? `${numberFmt.format(last.failed)} failed` : null]
+        .filter(Boolean).join(' · '),
+    }));
 
   mount(runBox, h('section', { class: 'card run-card', 'aria-labelledby': 'run-title' },
     h('div', { class: 'run-top' },
-      h('div', { class: 'run-state' },
-        h('div', { class: 'state-icon' }, icon(s.running ? 'loader' : s.enabled ? 'check' : 'ban', s.running ? 'spin' : '')),
-        h('div', {}, h('h2', { id: 'run-title', text: stateTitle }), h('p', { class: 'muted small', text: stateText }))),
+      h('div', {},
+        h('h2', { id: 'run-title', text: busy ? 'Pipeline running' : 'Pipeline' }),
+        h('p', { class: 'muted small', text: 'Runs automatically every 10 minutes: extraction first, then indexing of new and changed text.' })),
       runButton),
-    progress,
-    (s.running || s.startedAt) ? h('div', { class: 'run-meta' },
-      s.running ? h('div', {}, h('span', { text: 'Current file' }), h('span', { class: 'mono', text: s.currentFile || '—' })) : null,
-      s.startedAt ? h('div', {}, h('span', { text: s.running ? 'Started' : 'Last run started' }), h('span', { text: fmtDate(s.startedAt, true) })) : null) : null));
+    renderStage({
+      id: 'stage-ext', step: '1', title: 'Extraction', s, error: state.statusError,
+      runningText: (x) => `${numberFmt.format(x.done)} of ${plural(x.total, 'file')} checked`,
+      idleText: 'The text of every file is stored in the database and in the .quanta.txt files.',
+      disabledText: 'Disabled (quanta.extraction.enabled=false); new files are not extracted.',
+    }),
+    renderStage({
+      id: 'stage-idx', step: '2', title: 'Indexing', s: ix, error: state.indexingError,
+      runningText: (x) => `${numberFmt.format(x.done)} of ${plural(x.total, 'step')} done — summary, tags and embeddings`,
+      idleText: 'Summaries, tags and embeddings are created after each extraction run.',
+      disabledText: 'Disabled (quanta.indexing.enabled=false); new files get no summary, tags or semantic search.',
+      meta: lastMeta,
+    })));
 
   const counts = s.counts || {};
   mount(countsBox, h('ul', { class: 'stats', 'aria-label': 'Files per extraction status' },
@@ -808,7 +851,7 @@ async function runExtraction() {
   if (btn) btn.disabled = true;
   try {
     await api('/extraction/run', { method: 'POST' });
-    toast('Extraction run started');
+    toast('Pipeline run started');
   } catch (e) {
     toast(e.status === 409 ? e.message : `Could not start the run: ${e.message}`, true);
   }

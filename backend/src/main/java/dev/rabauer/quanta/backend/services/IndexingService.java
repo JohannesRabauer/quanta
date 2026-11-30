@@ -10,7 +10,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -19,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The indexing stage: summary, tags/relations and embeddings, computed from the text stored by the
@@ -47,7 +51,24 @@ public class IndexingService {
     @Inject
     TagAndRelationService tagAndRelationService;
 
+    @ConfigProperty(name = "quanta.indexing.enabled", defaultValue = "true")
+    boolean enabled;
+
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final AtomicInteger done = new AtomicInteger();
+    private final AtomicInteger total = new AtomicInteger();
+    private volatile String currentFile;
+    private volatile Instant startedAt;
+    private volatile Instant finishedAt;
+    private volatile Result lastResult;
+
+    /**
+     * Progress snapshot returned by {@code GET /indexing/status}. {@code total} counts all planned steps
+     * (deletions, renames, files to index); it is 0 while the run is still planning.
+     */
+    public record StatusView(boolean enabled, boolean running, String currentFile, int done, int total,
+                             Instant startedAt, Instant finishedAt, Result lastResult) {
+    }
 
     /** A source whose metadata row (and embedding) moves to a new path without re-summarizing. */
     public record Rename(String oldPath, ExtractionRef target) {
@@ -151,15 +172,28 @@ public class IndexingService {
         return running.get();
     }
 
+    public StatusView status() {
+        return new StatusView(enabled, running.get(), currentFile, done.get(), total.get(), startedAt, finishedAt,
+                lastResult);
+    }
+
     /** Runs the stage; returns null if another indexing run is already in progress. */
     public Result run() {
         if (!running.compareAndSet(false, true)) {
             LOG.debug("Indexing already in progress, skipping");
             return null;
         }
+        startedAt = Instant.now();
+        done.set(0);
+        total.set(0);
+        Result result = null;
         try {
-            return doRun();
+            result = doRun();
+            return result;
         } finally {
+            currentFile = null;
+            finishedAt = Instant.now();
+            lastResult = result;
             running.set(false);
         }
     }
@@ -169,6 +203,7 @@ public class IndexingService {
         LOG.infof("Indexing run: %d to index, %d renamed, %d to delete",
                 plan.toIndex().size(), plan.renames().size(), plan.toDelete().size());
         int indexed = 0, renamed = 0, deleted = 0, failed = 0, skipped = 0;
+        total.set(plan.toDelete().size() + plan.renames().size() + plan.toIndex().size());
 
         for (String path : plan.toDelete()) {
             try {
@@ -182,10 +217,13 @@ public class IndexingService {
             } catch (Exception e) {
                 failed++;
                 LOG.errorf(e, "Could not remove index entry of %s", path);
+            } finally {
+                done.incrementAndGet();
             }
         }
 
         for (Rename rename : plan.renames()) {
+            currentFile = rename.target().sourcePath();
             try {
                 if (rename(rename)) {
                     renamed++;
@@ -195,10 +233,13 @@ public class IndexingService {
             } catch (Exception e) {
                 failed++;
                 LOG.errorf(e, "Could not move index entry %s -> %s", rename.oldPath(), rename.target().sourcePath());
+            } finally {
+                done.incrementAndGet();
             }
         }
 
         for (ExtractionRef ref : plan.toIndex()) {
+            currentFile = ref.sourcePath();
             try {
                 if (indexFile(ref)) {
                     indexed++;
@@ -208,6 +249,8 @@ public class IndexingService {
             } catch (Exception e) {
                 failed++;
                 LOG.errorf(e, "Indexing failed for %s", ref.sourcePath());
+            } finally {
+                done.incrementAndGet();
             }
         }
         Result result = new Result(indexed, renamed, deleted, failed, skipped);

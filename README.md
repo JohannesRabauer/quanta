@@ -169,7 +169,7 @@ docker compose -f docker-compose.yml -f docker-compose.ollama.yml up
 
 **Speed (6 GB VRAM)**: the 6 GB GPU cannot hold the vision model together with the others, so extraction runs over all pending files first, then indexing. Expect roughly 10-30 s per page; the first run over a big archive can take days. It is resumable (committed per file) and processes the newest files first.
 
-**Endpoints**: `POST /extraction/run` (trigger a run), `GET /extraction/status` (counts per status, current file, progress), `GET /extraction/files?status=FAILED,CONFLICT` (rows with a status, incl. error), `GET /extraction/file?path=` (one row incl. extracted text), `GET /searchFullText?q=...` (ranked Postgres full-text search). `GET /searchFiles` combines full-text and semantic hits. The **Pipeline** tab of the web UI shows all of this and has a "Run extraction now" button.
+**Endpoints**: `POST /extraction/run` (trigger a run), `GET /extraction/status` (counts per status, current file, progress), `GET /indexing/status` (progress and last result of the indexing stage), `GET /extraction/files?status=FAILED,CONFLICT` (rows with a status, incl. error), `GET /extraction/file?path=` (one row incl. extracted text), `GET /searchFullText?q=...` (ranked Postgres full-text search). `GET /searchFiles` combines full-text and semantic hits. The **Pipeline** tab of the web UI shows all of this and has a "Run pipeline now" button.
 
 Full details: [`docs/extraction-spec.md`](docs/extraction-spec.md).
 
