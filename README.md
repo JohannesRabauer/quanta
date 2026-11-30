@@ -253,7 +253,7 @@ from (same origin), so no CORS configuration is needed.
 
 ### Database
 
-`docker compose up` starts a Postgres 17 container from the pinned `pgvector/pgvector:0.8.7-pg17` image; the scripts in `db/init/` enable the pgvector extension on first start. Data lives in `db/data/`.
+`docker compose up` starts a Postgres 17 container from the pinned `pgvector/pgvector:0.8.7-pg17-trixie` (Debian trixie, same glibc as the earlier self-built image, so existing `db/data` collations stay valid) image; the scripts in `db/init/` enable the pgvector extension on first start. Data lives in `db/data/`.
 
 ## 🐳 Docker Compose notes
 
@@ -281,7 +281,7 @@ from (same origin), so no CORS configuration is needed.
 | `QUANTA_HTTP_PORT` | Docker Compose | Host port of the web UI / API (default `8080`) |
 | `QUANTA_BIND_ADDRESS` | Docker Compose | Host address the ports are published on (default `127.0.0.1`) |
 | `QUANTA_DB_PASSWORD` | Docker Compose | Postgres password (default `not-secure`; only relevant for a fresh `db/data`) |
-| `QUANTA_EMBEDDING_MODEL`, `QUANTA_CHAT_MODEL`, `QUANTA_VISION_MODEL` | Docker Compose (Ollama) | Ollama models that get pulled and used (defaults `qwen3-embedding:0.6b`, `llama3.2:1b`, `qwen3-vl:4b-instruct`). Keep the embedding model's dimension in sync with `quarkus.langchain4j.pgvector.dimension` |
+| `QUANTA_EMBEDDING_MODEL`, `QUANTA_CHAT_MODEL`, `QUANTA_VISION_MODEL` | Docker Compose (Ollama) | Ollama models that get pulled and used (defaults `qwen3-embedding:0.6b`, `qwen3-vl:4b-instruct` for chat and vision). Keep the embedding model's dimension in sync with `quarkus.langchain4j.pgvector.dimension` |
 | `QUANTA_LOG_LLM_TRAFFIC` | Docker Compose | `true` logs every LLM request/response (default `false`; vision requests contain base64 page images). Outside Docker set `quarkus.langchain4j.log-requests` / `log-responses` |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.

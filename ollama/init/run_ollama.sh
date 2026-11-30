@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Space-separated list, set via OLLAMA_REQUIRED_MODELS in docker-compose.ollama.yml
-MODELS="${OLLAMA_REQUIRED_MODELS:-qwen3-embedding:0.6b llama3.2:1b qwen3-vl:4b-instruct}"
+MODELS="${OLLAMA_REQUIRED_MODELS:-qwen3-embedding:0.6b qwen3-vl:4b-instruct}"
 
 echo "Starting Ollama server..."
 ollama serve &  # Start Ollama in the background

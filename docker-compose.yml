@@ -2,7 +2,7 @@
 # Set QUANTA_BIND_ADDRESS=0.0.0.0 to expose them on the network, QUANTA_HTTP_PORT to move the web UI.
 services:
   db:
-    image: pgvector/pgvector:0.8.7-pg17
+    image: pgvector/pgvector:0.8.7-pg17-trixie
     container_name: db-quanta
     ports:
       - "${QUANTA_BIND_ADDRESS:-127.0.0.1}:15432:5432"
