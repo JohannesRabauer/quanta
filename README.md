@@ -191,7 +191,7 @@ Full details: [`docs/extraction-spec.md`](docs/extraction-spec.md).
 Quanta (ai-file-search) is a local-first document search and retrieval system that:
 
 - Watches a configured folder for new/changed files.
-- Chunks documents, computes embeddings, and stores vectors + metadata in PostgreSQL (with pgvector).
+- Computes embeddings per file (see `agent.md`) and stores vectors + metadata in PostgreSQL (with pgvector).
 - Exposes a REST API (Quarkus + Langchain4j) and serves its own web UI (search, file details with extracted text, tags, pipeline status) from the same port.
 - Loads nothing from the internet in the browser: no CDN, web fonts or analytics.
 - Supports **Ollama** (local models, fully offline) and **OpenAI** as interchangeable AI providers.
@@ -351,4 +351,4 @@ Contributions are welcome. If you plan to add features or fix bugs:
 
 ## License
 
-See the repository root for license details (if none present, assume an open-source-friendly license will be added soon).
+There is no licence file in this repository yet. Until one is added, no licence is granted; ask the project owner before reusing the code.
