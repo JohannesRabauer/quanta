@@ -168,6 +168,9 @@ files are useful on their own, e.g. for feeding another AI later.
 | `quanta.extraction.pdf-render-dpi` | `200` | DPI for rendering PDF pages without usable text layer |
 | `quanta.extraction.pdf-min-text-chars` | `50` | Minimum chars for a page's text layer to count as usable |
 | `quanta.extraction.max-file-size-mb` | `200` | Larger files are skipped |
+| `quanta.extraction.vision-max-consecutive-failures` | `5` | Consecutive vision-model failures on different files after which the remaining image/PDF files are postponed to the next run (`0` = never). A single scan the model loops on is just recorded as failed (after one retry with a higher repeat penalty) |
+| `quanta.extraction.vision-retry-repeat-penalty` / `vision-retry-temperature` | `1.3` / `0.3` | Ollama options of the one extra attempt for a looping page |
+| `quarkus.datasource.jdbc.validate-on-borrow`, `background-validation-interval`, `idle-removal-interval`, `max-lifetime`, `enable-keep-alive` | `true`, `30S`, `1M`, `10M`, `true` | DB pool: dead connections (laptop sleep, Docker/NAT idle timeouts) are detected before use and retired early |
 | `quanta.extraction.max-deletion-ratio` | `0.5` | Safety guard: if more than this share of tracked sources (and more than 10 files) vanished, or the folder is empty, the run deletes nothing and logs an ERROR. Set `1.0` temporarily to confirm a real mass deletion |
 | `quarkus.langchain4j.ollama.vision.chat-model.model-name` | `qwen3-vl:4b-instruct` | Vision model (OpenAI profile: `gpt-4o-mini`) |
 

@@ -35,4 +35,20 @@ public interface ExtractionConfig {
      */
     @WithDefault("0.5")
     double maxDeletionRatio();
+
+    /**
+     * After this many consecutive vision-model failures on different files (HTTP 500 model errors such as looping
+     * output) the remaining image/PDF files are postponed to the next run; 0 disables the rule. A single failing
+     * file never postpones anything.
+     */
+    @WithDefault("5")
+    int visionMaxConsecutiveFailures();
+
+    /** Ollama repeat_penalty of the one extra attempt for a page on which the vision model loops. */
+    @WithDefault("1.3")
+    double visionRetryRepeatPenalty();
+
+    /** Temperature of that extra attempt. */
+    @WithDefault("0.3")
+    double visionRetryTemperature();
 }

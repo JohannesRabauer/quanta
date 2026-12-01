@@ -46,6 +46,9 @@ Reference machine: RTX 3060 Laptop, 6 GB VRAM, 16 GB RAM.
 | `quanta.extraction.pdf-min-text-chars` | `50` | Minimum chars on a page for its text layer to count as usable |
 | `quanta.extraction.max-file-size-mb` | `200` | Larger files are skipped |
 | `quanta.extraction.max-deletion-ratio` | `0.5` | Deletion guard: if more than this share of tracked sources (and more than 10 files) vanished, or the walk found no files while rows exist, the sync step skips all deletions (rows, outputs, orphan outputs, empty dirs), logs an ERROR and sets `deletionsSkipped` in the run summary. Set `1.0` temporarily to confirm a real mass deletion |
+| `quanta.extraction.vision-max-consecutive-failures` | `5` | After this many consecutive vision-model failures on different files (HTTP 500 model errors), the remaining image/PDF files are postponed to the next run. `0` disables the rule. A single failing file never postpones anything |
+| `quanta.extraction.vision-retry-repeat-penalty` | `1.3` | Ollama `repeat_penalty` of the one extra attempt for a page on which the model loops |
+| `quanta.extraction.vision-retry-temperature` | `0.3` | Temperature of that extra attempt (the normal vision temperature is `0`) |
 | Vision model | `quarkus.langchain4j.ollama.vision.chat-model.model-name=qwen3-vl:4b-instruct` | Named langchain4j model `vision`; OpenAI profile maps it to `gpt-4o-mini` |
 
 Env var equivalents in Docker: `QUANTA_EXTRACTION_OUTPUT_MODE`, `QUANTA_EXTRACTION_MIRROR_PATH`, …
@@ -152,6 +155,41 @@ hash.
   file currently processed, and progress of the current run.
 - Docker: the Ollama init pulls the vision model; the documents volume is mounted read-only in
   mirror mode; the mirror folder is its own volume.
+
+## Failure handling, postponement and retries
+
+**Per-file vs. service problems (vision).**
+- *Looping output*: Ollama aborts a runaway prediction with HTTP 500 `{"error":"prediction aborted, token repeat
+  limit reached"}`. The page is tried **once more** with a higher repeat penalty and a little temperature
+  (per-request Ollama options, properties above). If it loops again, the file is recorded `FAILED` with a clear
+  message (`vision model keeps repeating itself on this page ...`). langchain4j's own retry (default 2 extra
+  attempts) is switched off for the vision model (`VisionModelCustomizer`), so deterministic errors are not
+  repeated three times.
+- *Other HTTP 500s whose body is a model error* (`{"error": ...}`) are per-file failures too (`FAILED`,
+  `vision model failed on this page: ...`). They do **not** count as "service unavailable".
+- *Real outages* — connection refused, unknown host, connect timeout, model not found, HTTP 502/503/504, a 500
+  without a model-error body, or a 500 that names the runner/model state (failed to load, out of memory, runner
+  terminated) — raise `VisionUnavailableException`. The existing rule applies: after an earlier success in the
+  run two in a row (otherwise the first one) postpone all remaining image/PDF files to the next run (text files
+  are still processed). Read/response timeouts remain per-file failures.
+- *Many failures across files*: `quanta.extraction.vision-max-consecutive-failures` (default 5) consecutive
+  per-file vision failures (no vision success in between) also postpone the remaining image/PDF files, because the
+  model is then probably broken rather than the individual scans. The failed files themselves stay `FAILED`.
+
+**When a `FAILED` row is retried.** A `FAILED` row is retried when the file changed, or 24 hours after the
+failure, or immediately when its `error` text
+- contains `ModelNotFoundException` or `ConnectException` (model service was merely unavailable), or
+- shows an infrastructure problem of our own: contains `DataAccessException`, `PSQLException`, `SQLException` or
+  `SocketException` (e.g. a pooled database connection that died while the laptop slept). This also applies to
+  rows stored by older versions (e.g. `org.jooq.exception.DataAccessException: Error getting connection ...`); no
+  data migration is needed.
+
+**Database connection pool.** The Agroal pool validates every connection before handing it out
+(`quarkus.datasource.jdbc.validate-on-borrow=true`, `SELECT 1`, 5 s timeout), validates idle connections every 30 s,
+removes idle ones every minute, and retires connections after 10 minutes (`max-lifetime`) — below typical
+Docker Desktop/NAT idle timeouts — and enables TCP keep-alive. Property names and defaults were checked against
+the Quarkus 3.36 Agroal sources (defaults: background validation 2 min, idle removal 5 min, no max lifetime,
+no foreground validation).
 
 ## Out of scope for now
 

@@ -79,6 +79,8 @@ public class ExtractionService {
         String visionUnavailable;
         boolean visionSucceeded;
         int consecutiveVisionUnavailable;
+        /** Vision calls in a row that failed on the model side (per-file errors), across different files. */
+        int consecutiveVisionFailures;
 
         Run(OutputLocator locator) {
             this.locator = locator;
@@ -188,6 +190,19 @@ public class ExtractionService {
                     LOG.errorf(e, "Vision call failed for %s", candidate.path());
                     recordFailure(candidate, run.locator, e);
                     run.failed++;
+                }
+            } catch (VisionModelErrorException e) {
+                // The model service answered, but failed on this file (e.g. looping output): a per-file failure.
+                LOG.errorf("Vision model failed for %s: %s", candidate.path(), e.getMessage());
+                recordFailure(candidate, run.locator, e);
+                run.failed++;
+                run.consecutiveVisionFailures++;
+                int maxFailures = config.visionMaxConsecutiveFailures();
+                if (maxFailures > 0 && run.consecutiveVisionFailures >= maxFailures && run.visionUnavailable == null) {
+                    run.visionUnavailable = run.consecutiveVisionFailures
+                            + " consecutive vision failures on different files (last: " + e.getMessage() + ")";
+                    LOG.warnf("Vision model keeps failing (%s); postponing remaining image/PDF files",
+                            run.visionUnavailable);
                 }
             } catch (Exception e) {
                 LOG.errorf(e, "Extraction failed for %s", candidate.path());
@@ -313,10 +328,20 @@ public class ExtractionService {
 
     private static boolean retryDue(Extraction row) {
         // Rows written by older code when the model service was merely unavailable are retried right away.
-        if (row.error != null && (row.error.contains("ModelNotFoundException") || row.error.contains("ConnectException"))) {
+        if (row.error != null && (row.error.contains("ModelNotFoundException") || row.error.contains("ConnectException")
+                || isInfrastructureError(row.error))) {
             return true;
         }
         return row.extractedAt == null || row.extractedAt.plus(FAILED_RETRY_AFTER).isBefore(Instant.now());
+    }
+
+    /**
+     * Error texts that stem from our own infrastructure (database connection lost, e.g. after the laptop slept),
+     * not from the file: such FAILED rows (also those stored by older versions) are retried on the next run.
+     */
+    static boolean isInfrastructureError(String error) {
+        return error.contains("DataAccessException") || error.contains("PSQLException")
+                || error.contains("SQLException") || error.contains("SocketException");
     }
 
     /** Rows from older versions have text but no text hash; saving computes it. */
@@ -459,6 +484,7 @@ public class ExtractionService {
                 || document.method() == ExtractionMethod.IMAGE_DESCRIPTION) {
             run.visionSucceeded = true;
             run.consecutiveVisionUnavailable = 0;
+            run.consecutiveVisionFailures = 0;
         }
         FrontMatter frontMatter = new FrontMatter(run.locator.relativeSource(file), hash,
                 document.method().label(), document.model(), Instant.now());
