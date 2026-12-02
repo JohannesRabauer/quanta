@@ -105,6 +105,29 @@ class ExtractionRobustnessTest {
     }
 
     @Test
+    void parallelRunExtractsOverlappingWithExactCounts(@TempDir Path dir) throws Exception {
+        images(dir, 12);
+        ExtractionService service = service(dir, 0);
+        when(service.config.concurrency()).thenReturn(3);
+        java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger maxInFlight = new java.util.concurrent.atomic.AtomicInteger();
+        when(service.extractor.extract(any(), eq(ExtractionRules.Kind.IMAGE))).thenAnswer(inv -> {
+            maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+            Thread.sleep(50);
+            inFlight.decrementAndGet();
+            return ok();
+        });
+
+        RunSummary summary = service.run().orElseThrow();
+
+        assertEquals(12, summary.extracted());
+        assertEquals(0, summary.failed());
+        assertTrue(maxInFlight.get() > 1, "extraction should overlap, max in flight: " + maxInFlight.get());
+        assertTrue(maxInFlight.get() <= 3);
+        verify(service.repository, times(12)).save(any());
+    }
+
+    @Test
     void infrastructureErrorsAreRecognised() {
         assertTrue(ExtractionService.isInfrastructureError(
                 "org.jooq.exception.DataAccessException: Error getting connection from data source"));

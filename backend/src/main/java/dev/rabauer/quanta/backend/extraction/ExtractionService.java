@@ -23,6 +23,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -74,6 +78,8 @@ public class ExtractionService {
     /** Mutable state of one run. */
     private static final class Run {
         final OutputLocator locator;
+        /** Serializes all access to this state; released only while a file is being extracted. */
+        final ReentrantLock lock = new ReentrantLock();
         final Map<String, ExtractionRef> vanishedByHash = new HashMap<>();
         int extracted, unchanged, renamed, failed, conflicts, skipped, deleted, orphans, postponed;
         String visionUnavailable;
@@ -170,7 +176,50 @@ public class ExtractionService {
             }
         }
 
-        for (Candidate candidate : candidates) {
+        int threads = config.concurrency();
+        if (threads <= 1) {
+            for (Candidate candidate : candidates) {
+                handle(candidate, run);
+            }
+        } else {
+            LOG.infof("Extracting with %d files in parallel", threads);
+            ExecutorService pool = Executors.newFixedThreadPool(threads,
+                    Thread.ofPlatform().name("quanta-extract-", 1).daemon().factory());
+            try {
+                for (Candidate candidate : candidates) {
+                    pool.execute(() -> handle(candidate, run));
+                }
+            } finally {
+                pool.shutdown();
+            }
+            try {
+                while (!pool.awaitTermination(1, TimeUnit.MINUTES)) {
+                    LOG.debugf("Extraction in progress: %d/%d", done.get(), total.get());
+                }
+            } catch (InterruptedException e) {
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+                throw new IOException("Extraction interrupted", e);
+            }
+        }
+
+        currentFile = null;
+        if (run.visionUnavailable != null) {
+            LOG.warnf("Vision model unavailable: %s; %d files postponed to next run", run.visionUnavailable,
+                    run.postponed);
+        }
+        boolean deletionsSkipped = sync(run, candidates.size());
+        return new RunSummary(run.extracted, run.unchanged, run.renamed, run.failed, run.conflicts, run.skipped,
+                run.deleted, run.orphans, run.postponed, Duration.between(start, Instant.now()), null, deletionsSkipped);
+    }
+
+    /**
+     * Processes one file. Holds {@code run.lock} so all state of the run is touched by one thread at a time; the
+     * lock is released only around the slow extraction itself (see {@link #extractAndWrite}).
+     */
+    private void handle(Candidate candidate, Run run) {
+        run.lock.lock();
+        try {
             currentFile = candidate.path().toString();
             try {
                 process(candidate, run);
@@ -211,16 +260,9 @@ public class ExtractionService {
             } finally {
                 done.incrementAndGet();
             }
+        } finally {
+            run.lock.unlock();
         }
-
-        currentFile = null;
-        if (run.visionUnavailable != null) {
-            LOG.warnf("Vision model unavailable: %s; %d files postponed to next run", run.visionUnavailable,
-                    run.postponed);
-        }
-        boolean deletionsSkipped = sync(run, candidates.size());
-        return new RunSummary(run.extracted, run.unchanged, run.renamed, run.failed, run.conflicts, run.skipped,
-                run.deleted, run.orphans, run.postponed, Duration.between(start, Instant.now()), null, deletionsSkipped);
     }
 
     private OutputLocator createLocator(Path root) {
@@ -479,7 +521,14 @@ public class ExtractionService {
             }
         }
 
-        ExtractedDocument document = extractor.extract(file, kind);
+        // The slow part (OCR / vision calls) runs without the run lock so other files can be extracted meanwhile.
+        ExtractedDocument document;
+        run.lock.unlock();
+        try {
+            document = extractor.extract(file, kind);
+        } finally {
+            run.lock.lock();
+        }
         if (document.method() == ExtractionMethod.VISION || document.method() == ExtractionMethod.MIXED
                 || document.method() == ExtractionMethod.IMAGE_DESCRIPTION) {
             run.visionSucceeded = true;

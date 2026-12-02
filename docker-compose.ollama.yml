@@ -12,6 +12,11 @@ services:
       # Ollama still evicts by VRAM itself; extraction only uses the vision model.
       - OLLAMA_MAX_LOADED_MODELS=2
       - OLLAMA_KEEP_ALIVE=5m
+      # Speed/VRAM: flash attention + 8-bit KV cache keep the vision model fully on the GPU; two parallel slots
+      # let the backend extract two files at once (quanta.extraction.concurrency must match).
+      - OLLAMA_FLASH_ATTENTION=1
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+      - OLLAMA_NUM_PARALLEL=2
       # Models to pull at startup; the healthcheck passes only once all of them are present.
       - OLLAMA_REQUIRED_MODELS=${QUANTA_EMBEDDING_MODEL:-qwen3-embedding:0.6b} ${QUANTA_CHAT_MODEL:-qwen3-vl:4b-instruct} ${QUANTA_VISION_MODEL:-qwen3-vl:4b-instruct}
     deploy:

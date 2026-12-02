@@ -44,6 +44,13 @@ public interface ExtractionConfig {
     @WithDefault("5")
     int visionMaxConsecutiveFailures();
 
+    /**
+     * Number of files extracted at the same time (the slow part, the extraction itself, runs in parallel; database
+     * work stays serialized). 1 = strictly sequential. Match it to OLLAMA_NUM_PARALLEL of the model server.
+     */
+    @WithDefault("1")
+    int concurrency();
+
     /** Ollama repeat_penalty of the one extra attempt for a page on which the vision model loops. */
     @WithDefault("1.3")
     double visionRetryRepeatPenalty();
