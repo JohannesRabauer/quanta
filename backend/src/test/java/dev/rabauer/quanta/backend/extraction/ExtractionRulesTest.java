@@ -24,8 +24,29 @@ class ExtractionRulesTest {
         assertEquals(Kind.TIKA, ExtractionRules.kindOf(Path.of("a.docx")));
         assertEquals(Kind.TIKA, ExtractionRules.kindOf(Path.of("a.eml")));
         assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("photo.heic")));
-        assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("archive.zip")));
+        assertEquals(Kind.ARCHIVE, ExtractionRules.kindOf(Path.of("archive.zip")));
+        assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("lebenslauf.synctex.gz")));
         assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("noextension")));
+    }
+
+    @Test
+    void illustratorFilesAreReadAsPdfAndMoreTextFormatsAreSupported() {
+        assertEquals(Kind.PDF, ExtractionRules.kindOf(Path.of("logo.AI")));
+        assertEquals(Kind.TIKA, ExtractionRules.kindOf(Path.of("thesis.tex")));
+        assertEquals(Kind.TIKA, ExtractionRules.kindOf(Path.of("slides.ppsx")));
+        assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("thesis.aux")));
+        assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(Path.of("passwords.kdbx")));
+    }
+
+    @Test
+    void filesWithoutExtensionAreRecognisedByContent() throws Exception {
+        Path pdf = java.nio.file.Files.write(root.resolve("6df818c6d8c5"), "%PDF-1.4\n%abc".getBytes());
+        Path jpg = java.nio.file.Files.write(root.resolve("9882a6a19205"),
+                new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F', 0, 1});
+        Path other = java.nio.file.Files.write(root.resolve("IndexerVolumeGuid"), new byte[]{1, 2, 3, 4, 5, 6});
+        assertEquals(Kind.PDF, ExtractionRules.kindOf(pdf));
+        assertEquals(Kind.IMAGE, ExtractionRules.kindOf(jpg));
+        assertEquals(Kind.UNSUPPORTED, ExtractionRules.kindOf(other));
     }
 
     @Test

@@ -127,6 +127,62 @@ class ExtractionRobustnessTest {
         verify(service.repository, times(12)).save(any());
     }
 
+    private static Extraction failedPasswordRow(Path pdf) {
+        Extraction row = new Extraction();
+        row.sourcePath = pdf.toString();
+        row.relativePath = pdf.getFileName().toString();
+        row.status = ExtractionStatus.FAILED;
+        row.error = "org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException: Cannot decrypt PDF";
+        return row;
+    }
+
+    @Test
+    void unlockExtractsWithTheTypedPasswordAndKeepsNoTraceOfIt(@TempDir Path dir) throws Exception {
+        Path pdf = Files.writeString(dir.resolve("secret.pdf"), "x");
+        ExtractionService service = service(dir, 0);
+        Extraction row = failedPasswordRow(pdf);
+        when(service.repository.findById(pdf.toString())).thenReturn(row);
+        when(service.extractor.extract(any(), eq(ExtractionRules.Kind.PDF), eq("hunter2")))
+                .thenReturn(new ExtractedDocument(List.of("Befund"), ExtractionMethod.PDF_TEXT, null));
+
+        service.unlock(pdf.toString(), "hunter2");
+
+        assertEquals(ExtractionStatus.DONE, row.status);
+        assertNull(row.error);
+        assertEquals("Befund\n", row.text);
+        verify(service.repository).save(row);
+        // the password is only ever passed to the extractor, never to the repository or the output file
+        verify(service.writer).write(any(), any(), argThat(body -> !body.contains("hunter2")));
+    }
+
+    @Test
+    void unlockWithWrongPasswordChangesNothing(@TempDir Path dir) throws Exception {
+        Path pdf = Files.writeString(dir.resolve("secret.pdf"), "x");
+        ExtractionService service = service(dir, 0);
+        Extraction row = failedPasswordRow(pdf);
+        when(service.repository.findById(pdf.toString())).thenReturn(row);
+        when(service.extractor.extract(any(), eq(ExtractionRules.Kind.PDF), any()))
+                .thenThrow(mock(org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException.class));
+
+        assertThrows(org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException.class,
+                () -> service.unlock(pdf.toString(), "nope"));
+
+        assertEquals(ExtractionStatus.FAILED, row.status);
+        verify(service.repository, never()).save(any());
+    }
+
+    @Test
+    void unlockRefusesFilesThatAreNotWaitingForAPassword(@TempDir Path dir) throws Exception {
+        Path pdf = Files.writeString(dir.resolve("ok.pdf"), "x");
+        ExtractionService service = service(dir, 0);
+        Extraction row = failedPasswordRow(pdf);
+        row.status = ExtractionStatus.DONE;
+        when(service.repository.findById(pdf.toString())).thenReturn(row);
+
+        assertThrows(IllegalStateException.class, () -> service.unlock(pdf.toString(), "pw"));
+        assertThrows(java.util.NoSuchElementException.class, () -> service.unlock("/unknown.pdf", "pw"));
+    }
+
     @Test
     void infrastructureErrorsAreRecognised() {
         assertTrue(ExtractionService.isInfrastructureError(

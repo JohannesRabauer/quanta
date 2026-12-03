@@ -39,6 +39,8 @@ services:
       - QUANTA_EXTRACTION_OUTPUT_MODE=MIRROR
       - QUANTA_EXTRACTION_MIRROR_PATH=/app/extracted
       - QUANTA_SCAN_EVERY=${QUANTA_SCAN_EVERY:-600s}
+      # Passwords for protected PDFs, comma separated (set in .env, never committed)
+      - QUANTA_EXTRACTION_PDF_PASSWORDS=${QUANTA_PDF_PASSWORDS:-}
     ports:
       - "${QUANTA_BIND_ADDRESS:-127.0.0.1}:${QUANTA_HTTP_PORT:-8080}:8080"
     healthcheck:

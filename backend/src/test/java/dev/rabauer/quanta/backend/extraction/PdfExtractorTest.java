@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -90,6 +91,30 @@ class PdfExtractorTest {
 
         ExtractedDocument photo = extractor(new VisionResult("Ein Foto.", true)).extract(pdf);
         assertEquals(ExtractionMethod.IMAGE_DESCRIPTION, photo.method());
+    }
+
+    @Test
+    void passwordProtectedPdfIsOpenedWithAConfiguredPassword() throws Exception {
+        Path pdf = tmp.resolve("secret.pdf");
+        try (PDDocument doc = new PDDocument()) {
+            addPage(doc, "Vertraulicher Befund mit ausreichend langem Text auf der einzigen Seite, 12345.");
+            var policy = new org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy(
+                    "owner-pw", "user-pw", new org.apache.pdfbox.pdmodel.encryption.AccessPermission());
+            policy.setEncryptionKeyLength(128);
+            doc.protect(policy);
+            doc.save(pdf.toFile());
+        }
+        PdfExtractor extractor = extractor(new VisionResult("x", false));
+
+        // no / wrong passwords: still fails with the PDFBox error
+        assertThrows(org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException.class, () -> extractor.extract(pdf));
+        when(extractor.config.pdfPasswords()).thenReturn(java.util.Optional.of(java.util.List.of("nope", "also-no")));
+        assertThrows(org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException.class, () -> extractor.extract(pdf));
+
+        when(extractor.config.pdfPasswords()).thenReturn(java.util.Optional.of(java.util.List.of("nope", "user-pw")));
+        ExtractedDocument result = extractor.extract(pdf);
+        assertEquals(ExtractionMethod.PDF_TEXT, result.method());
+        assertTrue(result.body().contains("Vertraulicher Befund"));
     }
 
     private PdfExtractor extractor(VisionResult answer) throws IOException {

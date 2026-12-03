@@ -10,6 +10,8 @@ import org.jboss.logging.Logger;
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.util.NoSuchElementException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -368,7 +370,12 @@ public class ExtractionService {
         return row.status == ExtractionStatus.DONE || row.status == ExtractionStatus.CONFLICT;
     }
 
-    private static boolean retryDue(Extraction row) {
+    private boolean retryDue(Extraction row) {
+        // Password-protected PDFs: retry right away once passwords are configured (opening them fails fast).
+        if (row.error != null && row.error.contains("InvalidPasswordException")
+                && config.pdfPasswords().filter(p -> !p.isEmpty()).isPresent()) {
+            return true;
+        }
         // Rows written by older code when the model service was merely unavailable are retried right away.
         if (row.error != null && (row.error.contains("ModelNotFoundException") || row.error.contains("ConnectException")
                 || isInfrastructureError(row.error))) {
@@ -468,6 +475,47 @@ public class ExtractionService {
 
     private void extractAndWrite(Extraction row, Candidate c, ExtractionRules.Kind kind, String hash, Run run)
             throws IOException {
+        extractAndWrite(row, c, kind, hash, run, null);
+    }
+
+    /**
+     * Extracts one password-protected PDF with a password the user typed in (not configured, not stored, not
+     * logged). The row must be a FAILED one whose error says the password was missing or wrong; a wrong password
+     * throws {@link org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException} and leaves the row untouched.
+     *
+     * @throws NoSuchElementException if the path is unknown
+     * @throws IllegalStateException  if the file is not waiting for a password
+     */
+    public void unlock(String sourcePath, String password) throws IOException {
+        Extraction row = repository.findById(sourcePath);
+        if (row == null) {
+            throw new NoSuchElementException("No extraction found for path: " + sourcePath);
+        }
+        if (row.status != ExtractionStatus.FAILED || row.error == null || !row.error.contains("InvalidPasswordException")) {
+            throw new IllegalStateException("This file is not waiting for a password");
+        }
+        Path file = Path.of(row.sourcePath);
+        if (!Files.isRegularFile(file)) {
+            throw new NoSuchFileException(file.toString());
+        }
+        ExtractionRules.Kind kind = ExtractionRules.kindOf(file);
+        if (kind != ExtractionRules.Kind.PDF) {
+            throw new IllegalStateException("Only PDF files can be unlocked");
+        }
+        Run run = new Run(createLocator(Paths.get(filesystemPathToWatch).toAbsolutePath().normalize()));
+        BasicFileAttributes attrs = Files.readAttributes(file, BasicFileAttributes.class);
+        Candidate candidate = new Candidate(file, attrs.lastModifiedTime().toMillis(), attrs.size());
+        String hash = Hashing.sha256(file);
+        run.lock.lock();
+        try {
+            extractAndWrite(row, candidate, kind, hash, run, password);
+        } finally {
+            run.lock.unlock();
+        }
+    }
+
+    private void extractAndWrite(Extraction row, Candidate c, ExtractionRules.Kind kind, String hash, Run run,
+                                 String oneTimePassword) throws IOException {
         Path file = c.path();
         Path output = run.locator.outputFor(file);
         OutputWriter.Inspection inspection = writer.inspect(output, row != null ? row.writtenSha256 : null);
@@ -525,7 +573,8 @@ public class ExtractionService {
         ExtractedDocument document;
         run.lock.unlock();
         try {
-            document = extractor.extract(file, kind);
+            document = oneTimePassword == null ? extractor.extract(file, kind)
+                    : extractor.extract(file, kind, oneTimePassword);
         } finally {
             run.lock.lock();
         }

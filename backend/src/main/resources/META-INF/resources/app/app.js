@@ -526,7 +526,7 @@ function renderWelcome() {
   const examples = ['Rechnung', 'Versicherung', 'contract renewal', 'Steuerbescheid 2024'];
   const count = state.status ? Object.values(state.status.counts || {}).reduce((a, b) => a + b, 0) : null;
   return h('div', { class: 'welcome' },
-    h('div', { class: 'state-icon' }, icon('search', 'icon-lg')),
+    h('img', { class: 'welcome-owl', src: 'app/owl.png', alt: '', width: '112', height: '112' }),
     h('div', {},
       h('h2', { text: 'Search your documents' }),
       h('p', {
@@ -722,6 +722,9 @@ function renderDetailExt() {
   const error = x.error ? h('div', { class: 'alert', role: 'note' }, icon('alert'),
     h('div', { class: 'alert-body' }, h('strong', { text: x.status === 'CONFLICT' ? 'Conflict' : 'Error' }), h('p', { class: 'mono', text: x.error }))) : null;
 
+  const unlock = x.status === 'FAILED' && (x.error || '').includes('InvalidPasswordException')
+    ? unlockForm(x.sourcePath || detail.path) : null;
+
   let textBlock = null;
   if (text) {
     const toggle = h('button', {
@@ -737,13 +740,51 @@ function renderDetailExt() {
     textBlock = h('p', { class: 'placeholder', text: 'No text was found in this file.' });
   }
 
-  mount(box, h('section', { class: 'detail-section', 'aria-labelledby': 'sec-ext' }, title, info, error, textBlock));
+  mount(box, h('section', { class: 'detail-section', 'aria-labelledby': 'sec-ext' }, title, info, error, unlock, textBlock));
+}
+
+/** One-time password for a protected PDF: sent once in a POST body, never stored, the field is cleared at once. */
+function unlockForm(path) {
+  const input = h('input', {
+    type: 'password', id: 'unlock-pw', name: 'one-time-password', autocomplete: 'off', spellcheck: 'false',
+    'aria-describedby': 'unlock-hint', required: true,
+  });
+  const msg = h('p', { class: 'field-error', role: 'alert', hidden: true });
+  const submit = h('button', { type: 'submit', class: 'btn btn-primary btn-sm' }, 'Unlock and extract');
+  const form = h('form', { class: 'unlock', autocomplete: 'off' },
+    h('div', { class: 'field' }, h('label', { for: 'unlock-pw', text: 'Password for this PDF' }), input),
+    submit, msg,
+    h('p', { class: 'muted unlock-hint', id: 'unlock-hint', text: 'Used once for this file and then forgotten: it is not saved, not logged and not kept in the database. The extracted text is stored like any other.' }));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const password = input.value;
+    input.value = '';
+    if (!password) return;
+    submit.disabled = true;
+    msg.hidden = true;
+    try {
+      const x = await api('/extraction/unlock', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, password }),
+      });
+      toast('Unlocked and extracted. Indexing started.');
+      if (detail && detail.path === path) { detail.ext = x; detail.textOpen = null; renderDetailExt(); }
+      pollStatus();
+    } catch (e) {
+      msg.textContent = e.status === 422 ? 'The password is wrong. Nothing was changed.' : `Could not unlock: ${e.message}`;
+      msg.hidden = false;
+      input.focus();
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
 }
 
 function methodLabel(method) {
   return {
     vision: 'Vision model (scan / photo)', 'pdf-text': 'PDF text layer', mixed: 'PDF text layer + vision model',
     tika: 'Document text (Tika)', 'image-description': 'Image description (no text found)',
+    'archive-listing': 'Archive contents (file list, not unpacked)',
   }[method] || method;
 }
 function statusBadge(status) {

@@ -45,6 +45,13 @@ public interface ExtractionConfig {
     int visionMaxConsecutiveFailures();
 
     /**
+     * Passwords tried (in order) for password-protected PDFs, comma separated. Set it through the environment
+     * (QUANTA_EXTRACTION_PDF_PASSWORDS), never commit it. Encrypted PDFs that failed before are retried as soon as
+     * this is set.
+     */
+    Optional<java.util.List<String>> pdfPasswords();
+
+    /**
      * Number of files extracted at the same time (the slow part, the extraction itself, runs in parallel; database
      * work stays serialized). 1 = strictly sequential. Match it to OLLAMA_NUM_PARALLEL of the model server.
      */

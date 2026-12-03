@@ -5,7 +5,8 @@ public enum ExtractionMethod {
     PDF_TEXT("pdf-text"),
     MIXED("mixed"),
     TIKA("tika"),
-    IMAGE_DESCRIPTION("image-description");
+    IMAGE_DESCRIPTION("image-description"),
+    ARCHIVE_LISTING("archive-listing");
 
     private final String label;
 

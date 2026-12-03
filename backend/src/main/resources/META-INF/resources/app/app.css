@@ -192,7 +192,9 @@ main:focus { outline: none; }
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); min-height: 44px; }
-.brand-mark { width: 32px; height: 32px; }
+/* The owl is near-black: it sits on a pale tile so it stays readable in the dark theme too */
+.brand-mark { width: 36px; height: 36px; padding: 3px; border-radius: 10px; background: #e6f3f0; object-fit: contain; }
+.welcome-owl { width: 112px; height: 112px; padding: 8px; border-radius: 28px; background: #e6f3f0; box-shadow: var(--shadow); object-fit: contain; }
 .brand-bg { fill: var(--primary); }
 .brand-ring { fill: none; stroke: var(--on-primary); stroke-width: 3; stroke-linecap: round; }
 .brand-name { font-weight: 700; font-size: 1.125rem; letter-spacing: -0.01em; }
@@ -400,11 +402,15 @@ input[aria-invalid="true"] { border-color: var(--err); }
 .hint { font-size: 0.8125rem; color: var(--subtle); }
 .field-error { font-size: 0.875rem; color: var(--err); }
 
-input[type="text"], input[type="search"]:not(#q) {
+.unlock { display: grid; gap: 10px; justify-items: start; margin: 12px 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.unlock .field { width: 100%; }
+.unlock-hint { font-size: 0.8125rem; }
+input[type="password"] { width: 100%; }
+input[type="text"], input[type="password"], input[type="search"]:not(#q) {
   height: 40px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text);
 }
-input[type="text"]:focus, input[type="search"]:not(#q):focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+input[type="text"]:focus, input[type="password"]:focus, input[type="search"]:not(#q):focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 .select {
   height: 40px; padding: 0 36px 0 12px; border-radius: var(--radius); border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text); font-weight: 600; font-size: 0.875rem;

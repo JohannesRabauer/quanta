@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -25,12 +26,20 @@ public class PdfExtractor {
     ExtractionConfig config;
 
     public ExtractedDocument extract(Path pdf) throws IOException {
+        return extract(pdf, null);
+    }
+
+    /**
+     * @param password one-time password typed by the user for this file (null = use the configured passwords);
+     *                 it is only used to open the document and is not kept anywhere
+     */
+    public ExtractedDocument extract(Path pdf, String password) throws IOException {
         List<String> pages = new ArrayList<>();
         boolean usedText = false;
         boolean usedVision = false;
         boolean allDescriptions = true;
 
-        try (PDDocument document = Loader.loadPDF(pdf.toFile())) {
+        try (PDDocument document = password != null ? Loader.loadPDF(pdf.toFile(), password) : open(pdf)) {
             PDFRenderer renderer = new PDFRenderer(document);
             PDFTextStripper stripper = new PDFTextStripper();
             int pageCount = document.getNumberOfPages();
@@ -60,6 +69,25 @@ public class PdfExtractor {
             method = ExtractionMethod.PDF_TEXT;
         }
         return new ExtractedDocument(pages, method, usedVision ? vision.modelName() : null);
+    }
+
+    /**
+     * Opens the PDF with the empty password first (most "encrypted" PDFs only restrict printing/copying), then
+     * with each configured password in turn. The passwords are never logged or stored.
+     */
+    PDDocument open(Path pdf) throws IOException {
+        try {
+            return Loader.loadPDF(pdf.toFile());
+        } catch (InvalidPasswordException first) {
+            for (String password : config.pdfPasswords().orElse(List.of())) {
+                try {
+                    return Loader.loadPDF(pdf.toFile(), password);
+                } catch (InvalidPasswordException wrong) {
+                    // try the next one
+                }
+            }
+            throw first;
+        }
     }
 
     /** A text layer counts if it has at least {@code minChars} letters or digits. */
