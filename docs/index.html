@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quanta: your own file on everyone who has one on you</title>
+<title>Quanta: they have a file on you, now you have one on them</title>
 <meta name="description" content="Quanta reads your letters, scans and mails on your own computer. Search them, ask questions, and see who promised you what by when.">
 <meta property="og:title" content="Quanta">
 <meta property="og:description" content="Reads your letters, scans and mails on your own computer, and keeps track of who promised you what by when.">
@@ -12,12 +12,17 @@
 <meta property="og:image" content="https://johannesrabauer.github.io/quanta/images/cases.png">
 <link rel="canonical" href="https://johannesrabauer.github.io/quanta/">
 <link rel="icon" href="images/favicon.png">
-<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="site.css?v=2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="hero">
+<header class="hero" id="hero">
+  <div class="scene" aria-hidden="true">
+    <div class="halo"></div>
+    <div class="papers dim"><article style="--l:46%;--t:13%;--a:-7deg"><b>Nordwind Air</b><p>Your flight NW 482 was cancelled.</p><p><mark>We will refund both tickets by 17 June 2026.</mark></p><p>Kind regards</p></article><article style="--l:67%;--t:11%;--a:5deg"><b>Körperwerk Fitness</b><p>Minimum term twelve months.</p><p><mark>Renewed for another twelve unless cancelled three months before.</mark></p><p>Monthly fee €39.90</p></article><article style="--l:87%;--t:14%;--a:-4deg"><b>VitaNova Health</b><p>We received your application.</p><p><mark>Please send the cost estimate by 31 July 2026.</mark></p><p>Your health insurer</p></article><article style="--l:52%;--t:43%;--a:6deg"><b>Harbour Lane Lettings</b><p>No damage was found.</p><p><mark>We will transfer the full deposit of €1,950 by 31 March 2026.</mark></p><p>P. Seidel</p></article><article style="--l:74%;--t:37%;--a:-9deg"><b>Brandt Kitchens</b><p>About your dishwasher:</p><p><mark>The technician will come on 11 August.</mark></p><p>Please be at home from 8 am.</p></article><article style="--l:91%;--t:48%;--a:7deg"><b>City Library</b><p>Two books are due.</p><p><mark>Please return them within 14 days.</mark></p><p>Thank you</p></article><article style="--l:43%;--t:76%;--a:-5deg"><b>Helix Agency</b><p>We agreed on the catalogue.</p><p><mark>Payment within 30 days of the invoice.</mark></p><p>Best wishes</p></article><article style="--l:62%;--t:78%;--a:8deg"><b>Karwendel Insurance</b><p>Your car is insured with us.</p><p><mark>The contract renews every 1 January. Notice: one month.</mark></p><p>Policy KD-4471</p></article><article style="--l:85%;--t:80%;--a:-6deg"><b>Riverside School</b><p>The class trip is on.</p><p><mark>Please pay €145 by 2 October.</mark></p><p>Form teacher, 7b</p></article></div>
+    <div class="papers lit"><article style="--l:46%;--t:13%;--a:-7deg"><b>Nordwind Air</b><p>Your flight NW 482 was cancelled.</p><p><mark>We will refund both tickets by 17 June 2026.</mark></p><p>Kind regards</p></article><article style="--l:67%;--t:11%;--a:5deg"><b>Körperwerk Fitness</b><p>Minimum term twelve months.</p><p><mark>Renewed for another twelve unless cancelled three months before.</mark></p><p>Monthly fee €39.90</p></article><article style="--l:87%;--t:14%;--a:-4deg"><b>VitaNova Health</b><p>We received your application.</p><p><mark>Please send the cost estimate by 31 July 2026.</mark></p><p>Your health insurer</p></article><article style="--l:52%;--t:43%;--a:6deg"><b>Harbour Lane Lettings</b><p>No damage was found.</p><p><mark>We will transfer the full deposit of €1,950 by 31 March 2026.</mark></p><p>P. Seidel</p></article><article style="--l:74%;--t:37%;--a:-9deg"><b>Brandt Kitchens</b><p>About your dishwasher:</p><p><mark>The technician will come on 11 August.</mark></p><p>Please be at home from 8 am.</p></article><article style="--l:91%;--t:48%;--a:7deg"><b>City Library</b><p>Two books are due.</p><p><mark>Please return them within 14 days.</mark></p><p>Thank you</p></article><article style="--l:43%;--t:76%;--a:-5deg"><b>Helix Agency</b><p>We agreed on the catalogue.</p><p><mark>Payment within 30 days of the invoice.</mark></p><p>Best wishes</p></article><article style="--l:62%;--t:78%;--a:8deg"><b>Karwendel Insurance</b><p>Your car is insured with us.</p><p><mark>The contract renews every 1 January. Notice: one month.</mark></p><p>Policy KD-4471</p></article><article style="--l:85%;--t:80%;--a:-6deg"><b>Riverside School</b><p>The class trip is on.</p><p><mark>Please pay €145 by 2 October.</mark></p><p>Form teacher, 7b</p></article></div>
+  </div>
   <nav class="wrap bar" aria-label="Main">
     <a class="brand" href="./">Quanta</a>
     <ul>
@@ -27,21 +32,56 @@
       <li><a href="https://github.com/JohannesRabauer/quanta">GitHub</a></li>
     </ul>
   </nav>
-
-  <div class="wrap hero-grid">
+  <div class="wrap opening">
     <div class="pitch">
-      <img src="images/owl.png" width="256" height="256" alt="">
-      <h1><span>Every organisation has a file on you.</span> <span>Keep yours on them.</span></h1>
-      <p>Quanta reads your letters, scans and mails on your own computer. It finds any of them again, answers questions
-        about them, and remembers who promised you what by when.</p>
+      <h1><span>They have a file on you.</span> <span>Now you have one on them.</span></h1>
+      <p>Quanta reads your letters, scans and mails on your own computer. It finds any of them again, answers your questions,
+        and remembers who promised you what by when.</p>
       <p class="actions">
         <a class="button" href="#start">Get started</a>
         <a class="plain" href="https://github.com/JohannesRabauer/quanta">See the code on GitHub</a>
       </p>
     </div>
+    <svg class="owl" viewBox="56 24 140 226" aria-hidden="true">
+      <defs><radialGradient id="glow"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#b8fff8"/><stop offset="1" stop-color="#6fe9ea" stop-opacity="0"/></radialGradient></defs>
+      <path class="body" d="M76 32 112 48h38l36-16-4 38c4 26-14 42-34 44l-17 12-17-12C94 112 76 96 80 70Z"/>
+      <path class="body" d="M78 106 118 128l12 18-20 46-16 52-24-20v-88Z"/>
+      <path class="body" d="M126 130l8-6 36-16 18 20v16l-32 2-18 18 8 12-10 18-40 46 12-44 22-48Z"/>
+      <g class="eyes"><circle cx="107" cy="79" r="18"/><circle cx="155" cy="79" r="18"/></g>
+      <g class="irises"><circle cx="107" cy="79" r="13"/><circle cx="155" cy="79" r="13"/></g>
+      <g class="pupils"><circle cx="107" cy="79" r="6.5"/><circle cx="155" cy="79" r="6.5"/></g>
+      <path class="beak" d="m131 84 7 9-7 11-7-11Z"/>
+      <circle class="flare" cx="166" cy="192" r="34" fill="url(#glow)"/>
+      <path class="lamp" d="M157 166c0-14 18-14 18 0M152 170h28l5 8v28l-7 9h-24l-7-9v-28Z"/>
+      <circle id="flame" cx="166" cy="192" r="19" fill="url(#glow)"/>
+    </svg>
+  </div>
+</header>
 
-    <section class="demo" aria-labelledby="demo-title">
-      <h2 id="demo-title">Pick a marked sentence</h2>
+<main id="main">
+  <section class="reading" aria-labelledby="demo-title">
+    <div class="wrap reading-grid">
+      <div class="says">
+        <h2 id="demo-title">One letter, three things to forget</h2>
+        <p class="lead">Pick a marked sentence and see what Quanta notes from it.</p>
+        <div class="notes" aria-live="polite">
+          <dl id="note-deposit" class="note">
+            <dt>They owe you</dt><dd class="what">Transfer the deposit, €1,950</dd>
+            <dd class="when">by 31 March 2026</dd>
+            <dd class="why">If the day passes, Quanta prepares a reminder that quotes this sentence.</dd>
+          </dl>
+          <dl id="note-meter" class="note" hidden>
+            <dt>You owe them</dt><dd class="what">Send the meter readings</dd>
+            <dd class="when">by 17 March 2026</dd>
+            <dd class="why">Counted as 14 days from the date of the letter.</dd>
+          </dl>
+          <dl id="note-parking" class="note" hidden>
+            <dt>Contract</dt><dd class="what">Parking space</dd>
+            <dd class="when">cancel by 30 June 2026</dd>
+            <dd class="why">It then ends on 30 September. Otherwise it runs for another year.</dd>
+          </dl>
+        </div>
+      </div>
       <div class="letter">
         <p class="from">Harbour Lane Lettings<br>3 March 2026</p>
         <p>Dear Ms Vogt,</p>
@@ -52,75 +92,70 @@
           <span role="button" tabindex="0" class="mark" data-note="parking" aria-pressed="false">That contract began on 1 October 2025, runs for twelve months and is renewed for twelve more unless you cancel three months before it ends.</span></p>
         <p>Kind regards<br>P. Seidel</p>
       </div>
-      <div class="notes" aria-live="polite">
-        <dl id="note-deposit" class="note">
-          <dt>They owe you</dt><dd class="what">Transfer the deposit, €1,950</dd>
-          <dd class="when">by 31 March 2026</dd>
-          <dd class="why">If the day passes, Quanta prepares a reminder that quotes this sentence.</dd>
-        </dl>
-        <dl id="note-meter" class="note" hidden>
-          <dt>You owe them</dt><dd class="what">Send the meter readings</dd>
-          <dd class="when">by 17 March 2026</dd>
-          <dd class="why">Counted as 14 days from the date of the letter.</dd>
-        </dl>
-        <dl id="note-parking" class="note" hidden>
-          <dt>Contract</dt><dd class="what">Parking space</dd>
-          <dd class="when">cancel by 30 June 2026</dd>
-          <dd class="why">It then ends on 30 September. Otherwise it runs for another year.</dd>
-        </dl>
-      </div>
-      <p class="fine">An invented letter that shows the idea. In Quanta, each of these waits for you to confirm it.</p>
-    </section>
-  </div>
-</header>
+    </div>
+  </section>
 
-<main id="main">
-  <section class="wrap find">
-    <h2>Find it, or just ask</h2>
-    <div class="pair">
-      <div>
-        <h3>Search by what you remember</h3>
-        <p>An invoice number, a name, or a description like “the letter about the dishwasher”. Quanta looks for the exact words
-          and for the meaning, and shows the passage that matched.</p>
+  <section class="year" aria-labelledby="year-title">
+    <div class="wrap">
+      <h2 id="year-title">Miss one day, pay another year</h2>
+      <p class="lead">Four ordinary contracts renew by themselves. Drag through the months and watch what happens if nobody cancels.</p>
+      <div class="drag">
+        <label for="day">Today is <output id="today" for="day">1 September 2026</output></label>
+        <input id="day" type="range" min="0" max="241" value="0">
+        <p class="ends" aria-hidden="true"><span>September 2026</span><span>April 2027</span></p>
       </div>
-      <div>
-        <h3>Ask in your own words</h3>
-        <p>“When was the heating last serviced?” The answer names the files and pages it comes from, so you can check.</p>
+      <ul class="contracts" id="contracts">
+        <li data-by="2026-10-31" data-cost="478.80"><b>Gym</b><span class="state">Cancel by 31 October</span><span class="then">or pay for 12 more months: €478.80</span></li>
+        <li data-by="2026-11-30" data-cost="429.20"><b>Car insurance</b><span class="state">Cancel by 30 November</span><span class="then">or pay for 12 more months: €429.20</span></li>
+        <li data-by="2027-01-01" data-cost="59.40"><b>Magazine</b><span class="state">Cancel by 1 January</span><span class="then">or pay for 6 more months: €59.40</span></li>
+        <li data-by="2027-03-31" data-cost="62.48"><b>Liability insurance</b><span class="state">Cancel by 31 March</span><span class="then">or pay for 12 more months: €62.48</span></li>
+      </ul>
+      <p class="sum" aria-live="polite">Renewed because nobody looked: <strong id="sum">€0.00</strong></p>
+      <p class="fine">Invented examples. The law often gives you more rights than the contract: many newer consumer contracts in Germany, for instance, can be cancelled monthly after the first term.</p>
+      <div class="split">
+        <div>
+          <h3>Quanta knows the last day</h3>
+          <p>It finds the contracts among your papers, adds up what they cost per month and works out the last day to cancel each one. If
+            you want out, it prepares the letter.</p>
+        </div>
+        <figure><a href="images/contracts.png"><img src="images/contracts.png" width="1770" height="1200" loading="lazy" alt="The Contracts page: eight running contracts and their last days to cancel over the next twelve months."></a></figure>
       </div>
-      <div>
-        <h3>Scans and photos included</h3>
-        <p>Quanta reads photographed letters as well as PDFs, Office files and e-mails, in German and English. It never changes your
-          originals.</p>
+    </div>
+  </section>
+
+  <section class="ask" aria-labelledby="ask-title">
+    <div class="wrap">
+      <h2 id="ask-title">Find it, or just ask</h2>
+      <p class="lead">By an exact number, by a rough memory, or with a question. Try one:</p>
+      <div class="tries">
+        <button type="button" aria-pressed="true" data-try="1">When was the heating last serviced?</button>
+        <button type="button" aria-pressed="false" data-try="2">the letter about the dishwasher</button>
+        <button type="button" aria-pressed="false" data-try="3">BK-2025-0417</button>
       </div>
+      <div class="field" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span id="typed">When was the heating last serviced?</span></div>
+      <div class="found" aria-live="polite">
+        <div id="try-1"><p class="hit">On 14 October 2025, by Klaus Berger Heating. The next service is due after two years.</p><p>From <b>heating-invoice.pdf</b>, page 1</p></div>
+        <div id="try-2" hidden><p class="hit">… the pump of your <mark>Aquila S60</mark> is covered by the warranty. The technician will come on …</p><p><b>scan_0231.jpg</b>, a photographed letter, found by its meaning</p></div>
+        <div id="try-3" hidden><p class="hit">Statement of service charges <mark>BK-2025-0417</mark>, amount due €417.80</p><p><b>service-charges.pdf</b>, page 2, found by the exact number</p></div>
+      </div>
+      <p class="fine">Quanta reads photographed letters as well as PDFs, Office files and e-mails, in German and English. It never changes your originals.</p>
     </div>
   </section>
 
   <section id="cases" class="cases">
     <div class="wrap">
-      <h2>Cases: your side of the story</h2>
-      <p class="lead">Letters, mails and phone notes about the same matter come together in one case, with both sides’ deadlines on one line.</p>
-      <figure class="wide">
-        <a href="images/cases.png"><img src="images/cases.png" width="1770" height="1086" loading="lazy" alt="The Cases page. Two things are overdue on your side; below, a time line shows what they owe you above it and what you owe them below it."></a>
-      </figure>
-
-      <div class="split">
-        <div>
-          <h3>Know the last day to cancel</h3>
-          <p>Quanta finds the contracts among your papers, adds up what they cost per month and works out the last day to cancel each
-            one. If you want out, it prepares the letter.</p>
+      <h2>Your side of the story, on one line</h2>
+      <p class="lead">Letters, mails and phone notes about the same matter come together in one case. What they owe you stands above the line, what you owe them below.</p>
+      <div class="stack">
+        <figure><a href="images/cases.png"><img src="images/cases.png" width="1770" height="1086" loading="lazy" alt="The Cases page. Two things are overdue on your side; below, a time line shows what they owe you above it and what you owe them below it."></a></figure>
+        <div class="over">
+          <figure><a href="images/check.png"><img src="images/check.png" width="1770" height="840" loading="lazy" alt="Checking a suggestion: the proposed deadline on the left, the document with the marked sentence on the right."></a></figure>
+          <div>
+            <h3>Nothing counts until you say so</h3>
+            <p>Each suggestion stands next to the document it came from, with the sentence marked. You confirm it, correct it or ignore it.</p>
+          </div>
         </div>
-        <figure><a href="images/contracts.png"><img src="images/contracts.png" width="1770" height="1200" loading="lazy" alt="The Contracts page: eight running contracts and their last days to cancel over the next twelve months."></a></figure>
       </div>
-
-      <div class="split flip">
-        <div>
-          <h3>Nothing counts until you say so</h3>
-          <p>Each suggestion stands next to the document it came from, with the sentence marked. You confirm it, correct it or
-            ignore it.</p>
-        </div>
-        <figure><a href="images/check.png"><img src="images/check.png" width="1770" height="840" loading="lazy" alt="Checking a suggestion: the proposed deadline on the left, the document with the marked sentence on the right."></a></figure>
-      </div>
-
       <ul class="more">
         <li><strong>Reminders and cancellations</strong> from templates in German and English. You send them yourself.</li>
         <li><strong>Questions they never answered</strong>, found by going through a case.</li>
@@ -128,7 +163,7 @@
         <li><strong>Your calendar</strong> can subscribe to the deadlines.</li>
         <li><strong>New letters</strong> come in from your mailbox, which is only read, or by dropping a photo on the page.</li>
       </ul>
-      <p class="fine">All people, companies and letters in the pictures are invented.</p>
+      <p class="fine">All people, companies, letters and answers on this page are invented.</p>
     </div>
   </section>
 
@@ -195,9 +230,9 @@ QUANTA_COUNTERPART_ME=Mara Vogt,mara@vogt.example</code></pre></div>
 <footer class="wrap">
   <p>Quanta is under development and was started in
     <a href="https://www.youtube.com/playlist?list=PLiY7ZRy4r3yYG-MiSm1JrSfVf-OkUozDS">live coding sessions on YouTube</a>.
-    The code is public but has no licence yet; please ask before you reuse it.</p>
+    It is <a href="https://github.com/JohannesRabauer/quanta/blob/main/LICENSE.md">free for any non-commercial use</a>; for commercial use, please ask first.</p>
   <p>This page sets no cookies and loads nothing from other sites.</p>
 </footer>
-<script src="site.js"></script>
+<script src="site.js?v=2"></script>
 </body>
 </html>

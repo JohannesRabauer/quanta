@@ -159,4 +159,6 @@ Contributions are welcome. If you plan to add features or fix bugs:
 
 ## License
 
-There is no licence file in this repository yet. Until one is added, no licence is granted; ask the project owner before reusing the code.
+[PolyForm Noncommercial 1.0.0](LICENSE.md): use, change and share Quanta for any non-commercial purpose, at home, for a hobby,
+in schools, charities and public institutions. For commercial use, please ask first. The parts Quanta builds on (such as
+Quarkus, PostgreSQL and the AI models) have their own licences.
