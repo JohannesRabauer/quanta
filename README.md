@@ -10,6 +10,8 @@ and e-mails, makes everything searchable, answers questions about it, and keeps 
 With the default setup the AI models run on your machine and your documents never leave it. No account, no cloud,
 nothing loaded from the internet in the browser.
 
+**[See the website](https://johannesrabauer.github.io/quanta/)** for a quick look.
+
 ![The Cases page: open deadlines and what needs attention, with invented example letters](docs/images/cases.png)
 
 ## What it does
