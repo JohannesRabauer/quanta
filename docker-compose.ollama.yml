@@ -16,9 +16,20 @@ services:
       # let the backend extract two files at once (quanta.extraction.concurrency must match).
       - OLLAMA_FLASH_ATTENTION=1
       - OLLAMA_KV_CACHE_TYPE=q8_0
-      - OLLAMA_NUM_PARALLEL=2
+      # 1 slot = half the KV cache and half the concurrent GPU work. With 2 slots the 6 GB laptop GPU sat at ~5.8 GB
+      # and llama-server died repeatedly with "CUDA error: unknown error" (see docs/ollama-crash-diagnosis.md).
+      # If you raise this, raise QUANTA_EXTRACTION_CONCURRENCY (backend below) to the same value.
+      - OLLAMA_NUM_PARALLEL=1
+      # Keep ~1 GiB of VRAM free for Windows/the desktop and CUDA scratch space instead of filling the GPU.
+      - OLLAMA_GPU_OVERHEAD=1073741824
       # Models to pull at startup; the healthcheck passes only once all of them are present.
       - OLLAMA_REQUIRED_MODELS=${QUANTA_EMBEDDING_MODEL:-qwen3-embedding:0.6b} ${QUANTA_CHAT_MODEL:-qwen3-vl:4b-instruct} ${QUANTA_VISION_MODEL:-qwen3-vl:4b-instruct}
+    # A crashing llama-server (SIGABRT) makes WSL write the whole process image to %LOCALAPPDATA%\Temp\wsl-crashes
+    # (several GB per crash; 76 GB once filled the C: drive). Core size 0 stops the kernel from dumping.
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
     deploy:
       resources:
         reservations:
@@ -40,6 +51,8 @@ services:
       ollama:
         condition: service_healthy
     environment:
+      # must equal OLLAMA_NUM_PARALLEL of the ollama service
+      - QUANTA_EXTRACTION_CONCURRENCY=${QUANTA_EXTRACTION_CONCURRENCY:-1}
       - QUARKUS_LANGCHAIN4J_OLLAMA_BASE-URL=http://ollama-quanta:11434
       - QUARKUS_LANGCHAIN4J_OLLAMA_VISION_BASE_URL=http://ollama-quanta:11434
       - QUARKUS_LANGCHAIN4J_OLLAMA_EMBEDDING_MODEL_MODEL_NAME=${QUANTA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
