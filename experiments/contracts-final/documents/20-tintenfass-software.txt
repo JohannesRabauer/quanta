@@ -1,0 +1,31 @@
+Tintenfass Software GmbH
+Schreibprogramme für Menschen, die viel schreiben
+Kanalufer 60, 24999 Westerhafen
+
+RECHNUNG UND LIZENZBESTÄTIGUNG Nr. 2026-06-11873
+
+Rechnungsdatum:  03.06.2026
+Kundin/Kunde:    Mara Vogt, Amselgrund 7, 04999 Lindenrode
+Lizenz an:       mara@vogt.example
+
+Pos.  Bezeichnung                                Netto     USt.    Brutto
+1     Tintenfass Pro, Jahreslizenz              74,79 €   14,21 €  89,00 €
+2     Wörterbuchpaket Französisch (Kauf)        12,61 €    2,39 €  15,00 €
+                                                                 ---------
+      Gesamtbetrag, bezahlt per PayRasch                          104,00 €
+
+Hinweise zur Jahreslizenz (Pos. 1)
+
+Lizenzbeginn ist der 03.06.2026. Die Lizenz wird für 12 Monate erteilt und
+danach jeweils für weitere 12 Monate, sofern sie nicht mindestens 7 Tage vor
+Ende des laufenden Lizenzzeitraums im Kundenkonto gekündigt wird. Der Preis der
+Jahreslizenz wird einmal pro Jahr berechnet.
+
+Das Wörterbuchpaket ist ein einmaliger Kauf ohne Folgekosten.
+
+Nach Ende der Lizenz lassen sich Ihre Dokumente noch 90 Tage lang öffnen und
+exportieren.
+
+Support: hilfe@tintenfass.example. Wir antworten meist innerhalb eines Werktags.
+
+USt-IdNr. DE000000000 · Geschäftsführung: Ruben Ostmann

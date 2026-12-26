@@ -39,6 +39,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** Cases, their documents, and who owes what by when. */
 @Path("/counterpart")
@@ -56,6 +57,9 @@ public class CounterpartResource {
 
     @Inject
     CaseInsightService insights;
+
+    @Inject
+    ContractRepository contracts;
 
     @Inject
     CounterpartRepository repository;
@@ -232,12 +236,12 @@ public class CounterpartResource {
         }
     }
 
-    /** Confirmed deadlines for a calendar program, to download or subscribe to. */
+    /** Confirmed deadlines and the last days to cancel a contract, for a calendar program, to download or subscribe to. */
     @GET
     @Path("/calendar.ics")
     @Produces("text/calendar;charset=UTF-8")
     public String calendar() {
-        return CounterpartCalendar.of(repository.obligations(List.of(ObligationStatus.CONFIRMED)), Instant.now());
+        return CounterpartCalendar.of(repository.obligations(List.of(ObligationStatus.CONFIRMED)), contracts.active(), LocalDate.now(), Instant.now());
     }
 
     @PUT
@@ -291,10 +295,15 @@ public class CounterpartResource {
             throw new NotFoundException("The text of this document is no longer available");
         }
         String text = Chunker.stripPageMarkers(extraction.text).strip();
-        List<Highlight> highlights = repository.obligationsOfDocument(path).stream()
-                .flatMap(o -> QuoteFinder.find(text, o.quote()).stream().map(s -> new Highlight(o.id(), s.start(), s.end())))
+        List<Highlight> highlights = Stream.concat(
+                repository.obligationsOfDocument(path).stream().flatMap(o -> highlight(text, o.quote(), o.id())),
+                contracts.ofDocument(path).stream().flatMap(c -> c.quotes().stream().flatMap(q -> highlight(text, q, -c.id()))))
                 .toList();
         return new SourceView(path, text, highlights);
+    }
+
+    private static Stream<Highlight> highlight(String text, String quote, long id) {
+        return QuoteFinder.find(text, quote).stream().map(s -> new Highlight(id, s.start(), s.end()));
     }
 
     private static Edit edit(ObligationUpdate u) {

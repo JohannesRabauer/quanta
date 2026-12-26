@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_CASE;
+import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_CONTRACT;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_DOCUMENT;
 import static dev.rabauer.quanta.backend.jooq.Tables.EXTRACTION;
 import static io.restassured.RestAssured.given;
@@ -50,6 +51,9 @@ class CounterpartIT {
     CounterpartRepository repository;
 
     @Inject
+    ContractRepository contracts;
+
+    @Inject
     ExtractionRepository extractions;
 
     @Inject
@@ -58,6 +62,7 @@ class CounterpartIT {
     @BeforeEach
     void clean() {
         QuarkusTransaction.requiringNew().run(() -> {
+            dsl.deleteFrom(COUNTERPART_CONTRACT).execute();
             dsl.deleteFrom(COUNTERPART_DOCUMENT).execute();
             dsl.deleteFrom(COUNTERPART_CASE).execute();
             dsl.deleteFrom(EXTRACTION).execute();
@@ -308,5 +313,58 @@ class CounterpartIT {
         given().contentType(ContentType.JSON).body("{\"question\":\" \"}").post("/counterpart/cases/1/ask").then().statusCode(400);
         given().contentType(ContentType.JSON).body("{\"question\":\"Was ist offen?\"}").post("/counterpart/cases/999999/ask").then().statusCode(404);
         given().post("/counterpart/cases/999999/check").then().statusCode(404);
+    }
+
+    private static java.util.Optional<ContractFinder.Found> contract(String name) {
+        var terms = new ContractTerms(LocalDate.of(2025, 4, 1), null, java.time.Period.ofMonths(24), java.time.Period.ofMonths(3),
+                java.time.Period.ofMonths(12), ContractTerms.Continuation.RENEWS, ContractTerms.CancelTo.ANY_DAY);
+        return java.util.Optional.of(new ContractFinder.Found("Strom AG", name, terms, new Money(new java.math.BigDecimal("30.00"), "EUR"),
+                ContractFinder.Every.MONTH, List.of("Bitte zahlen Sie bis zum 31.07.2026.")));
+    }
+
+    private static final String UPDATE = """
+            {"organisation": "Strom AG", "name": "Strom", "startsOn": "2025-04-01", "term": "P24M", "notice": "%s", "renewal": "%s",
+             "continuation": "RENEWS", "cancelTo": "ANY_DAY", "amount": 30, "currency": "EUR", "every": "MONTH", "status": "%s"}""";
+
+    @Test
+    void aFoundContractIsASuggestionUntilConfirmedAndThenSurvivesANewAnalysis() {
+        extract("/a");
+        store("/a", NEW_CASE);
+        contracts.store("/a", contract("Alt"), NOW);
+        contracts.store("/a", contract("Strom"), NOW);
+        String today = "/counterpart/contracts?today=2026-10-01";
+        int id = given().get(today).then().statusCode(200).body("name", contains("Strom")).body("[0].status", equalTo("SUGGESTED"))
+                .body("[0].outlook.cancelBy", equalTo("2026-12-31")).body("[0].outlook.endsOn", equalTo("2027-03-31"))
+                .body("[0].caseId", equalTo((int) onlyCase().id())).extract().path("[0].id");
+        given().get("/counterpart/source?path=/a").then().statusCode(200).body("highlights.obligationId", contains(-id));
+        assertFalse(given().get("/counterpart/calendar.ics").asString().contains("Last day to cancel"), "suggestions are no dates");
+
+        given().contentType(ContentType.JSON).body(UPDATE.formatted("P1M", "P12M", "CONFIRMED")).put("/counterpart/contracts/" + id + "?today=2026-10-01")
+                .then().statusCode(200).body("outlook.cancelBy", equalTo("2027-02-28"));
+        contracts.store("/a", contract("Neu"), NOW);
+        given().get(today).then().body("name", contains("Strom")).body("[0].notice", equalTo("P1M"));
+        assertTrue(given().get("/counterpart/calendar.ics").asString().contains("Last day to cancel"));
+
+        store("/b", new Target(onlyCase().id(), null, null));
+        contracts.store("/b", java.util.Optional.of(new ContractFinder.Found("Strom AG", "Kopie", contracts.find(id).orElseThrow().terms(), null, null, List.of())), NOW);
+        given().get(today).then().body("name", contains("Strom"));
+
+        assertFalse(repository.removeUntouched("/a"), "the file is gone, the decision stays");
+        given().get(today).then().body("name", contains("Strom"));
+        given().delete("/counterpart/contracts/" + id).then().statusCode(404); // only own entries can be deleted
+    }
+
+    @Test
+    void contractsCanBeAddedCancelledAndDeletedByHand() {
+        int id = given().contentType(ContentType.JSON).body(UPDATE.formatted("P3M", "P12M", "CONFIRMED")).post("/counterpart/contracts?today=2026-10-01")
+                .then().statusCode(200).body("path", nullValue()).extract().path("id");
+        given().contentType(ContentType.JSON).body(UPDATE.formatted("P3M", "P12M", "CANCELLED")).put("/counterpart/contracts/" + id)
+                .then().statusCode(200).body("cancelledOn", equalTo(LocalDate.now().toString()));
+        for (String bad : List.of(UPDATE.formatted("3 months", "P12M", "CONFIRMED"), UPDATE.formatted("P3M", "", "CONFIRMED"), UPDATE.formatted("P-3M", "P12M", "CONFIRMED"), "{}")) {
+            given().contentType(ContentType.JSON).body(bad).post("/counterpart/contracts").then().statusCode(400);
+        }
+        given().get("/counterpart/contracts?today=tomorrow").then().statusCode(400);
+        given().delete("/counterpart/contracts/" + id).then().statusCode(204);
+        given().get("/counterpart/contracts").then().body("", hasSize(0));
     }
 }

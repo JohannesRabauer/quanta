@@ -1,0 +1,202 @@
+SENTINARA SICHERHEITSTECHNIK GMBH
+Alarmanlagen · Aufschaltung · Wartung
+Am Wehr 21, 70997 Seeburg
+
+Vertrag über die Überlassung, Wartung und Aufschaltung einer Einbruchmeldeanlage
+Nr. EMA-2024-0932
+
+Auftraggeberin: Mara Vogt, Erlenweg 12, 74931 Lobental
+Ausgefertigt am 11. Juni 2024
+
+
+Präambel
+
+Die Auftraggeberin bewohnt ein Einfamilienhaus und möchte dieses gegen Einbruch
+sichern. Sentinara (nachfolgend "Unternehmen") stellt hierfür eine Funkanlage zur
+Verfügung, hält sie instand und nimmt ihre Meldungen in einer ständig besetzten
+Leitstelle entgegen. Beide Seiten sind sich einig, dass eine Alarmanlage einen
+Einbruch erschweren und melden, aber nicht mit Sicherheit verhindern kann.
+
+§ 1 Bestandteile
+
+(1) Bestandteile dieses Vertrages sind in der nachstehenden Reihenfolge: dieser
+Text, die Geräteliste (Anlage 1), der Alarmplan (Anlage 2) und das Protokoll der
+Inbetriebnahme (Anlage 3). Widersprechen sich die Unterlagen, geht die jeweils
+früher genannte vor.
+
+(2) Allgemeine Geschäftsbedingungen der Auftraggeberin finden keine Anwendung.
+Mündliche Nebenabreden bestehen nicht.
+
+§ 2 Leistungen des Unternehmens
+
+(1) Das Unternehmen überlässt der Auftraggeberin eine Zentrale, sechs
+Öffnungsmelder, zwei Bewegungsmelder, eine Außensirene und zwei Handsender. Die
+Geräte bleiben Eigentum des Unternehmens und werden lediglich zu einem
+vorübergehenden Zweck mit dem Gebäude verbunden.
+
+(2) Die Montage erfolgt an einem Werktag zwischen 8 und 17 Uhr. Das Unternehmen
+kündigt den Termin mindestens fünf Werktage vorher an. Bohrungen, Leitungswege und
+der Standort der Sirene werden vor Ort abgestimmt.
+
+(3) Die Leitstelle ist an allen Tagen rund um die Uhr besetzt. Sie nimmt Meldungen
+der Anlage entgegen, ruft die im Alarmplan genannten Personen in der dort
+festgelegten Reihenfolge an und verständigt die Polizei, wenn der Alarm bestätigt
+wird oder niemand zu erreichen ist.
+
+(4) Einmal in jedem Kalenderjahr prüft das Unternehmen alle Melder, die
+Notstromversorgung und den Übertragungsweg. Verbrauchte Batterien werden dabei
+kostenlos ersetzt.
+
+(5) Störungen, die die Funktion der Anlage im Ganzen aufheben, behebt das
+Unternehmen innerhalb von 24 Stunden, sonstige Störungen innerhalb von fünf
+Werktagen nach der Meldung.
+
+(6) Der Übertragungsweg zur Leitstelle wird alle fünf Minuten selbsttätig geprüft.
+Fällt er länger als eine Stunde aus, benachrichtigt die Leitstelle die
+Auftraggeberin per Kurznachricht. Die Zentrale speichert Ereignisse in dieser Zeit
+und übermittelt sie, sobald die Verbindung wieder besteht.
+
+(7) Auf Wunsch weist das Unternehmen bis zu vier Personen in die Bedienung ein. Die
+Einweisung dauert etwa eine Stunde und ist im Preis der Montage enthalten. Eine
+erneute Einweisung zu einem späteren Zeitpunkt wird nach Aufwand berechnet.
+
+(8) Neue Programmstände der Zentrale spielt das Unternehmen aus der Ferne ein. Ist
+die Anlage dabei länger als 15 Minuten nicht betriebsbereit, wird der Zeitpunkt
+vorher mit der Auftraggeberin abgesprochen.
+
+§ 3 Mitwirkung der Auftraggeberin
+
+(1) Die Auftraggeberin stellt einen Stromanschluss und einen Internetzugang bereit
+und gewährt den Beschäftigten des Unternehmens nach Anmeldung Zutritt.
+
+(2) Sie hält den Alarmplan aktuell. Änderungen von Rufnummern werden erst wirksam,
+wenn die Leitstelle sie bestätigt hat; dies geschieht in der Regel innerhalb von
+zwei Tagen.
+
+(3) Umbauten, die den Erfassungsbereich eines Melders verändern, zeigt sie vorher
+an. Sie nimmt keine Eingriffe in die Geräte vor und lässt solche auch nicht durch
+Dritte vornehmen.
+
+(4) Das Kennwort für die Leitstelle ist geheim zu halten. Besteht der Verdacht, dass
+Unbefugte davon Kenntnis erlangt haben, ist es unverzüglich ändern zu lassen.
+
+§ 4 Fehlalarme
+
+(1) Zwei Fehlalarme in einem Kalenderjahr sind unentgeltlich. Für jeden weiteren,
+den die Auftraggeberin zu vertreten hat, berechnet das Unternehmen 35,00 €.
+
+(2) Kosten, die Polizei oder Feuerwehr für einen Einsatz erheben, trägt die Seite,
+in deren Verantwortungsbereich die Ursache liegt.
+
+(3) Kein Fehlalarm im Sinne dieser Bestimmung liegt vor, wenn die Meldung durch
+einen Defekt der Geräte, durch einen Fehler der Leitstelle oder durch einen
+tatsächlichen Einbruchsversuch ausgelöst wurde. Im Zweifel wertet das Unternehmen
+das Ereignisprotokoll aus und legt das Ergebnis der Auftraggeberin offen.
+
+(4) Häufen sich Fehlalarme, prüfen beide Seiten gemeinsam, ob ein Melder versetzt
+oder seine Empfindlichkeit verändert werden sollte. Die erste Anpassung dieser Art
+ist kostenlos.
+
+§ 5 Vergütung
+
+(1) Für sämtliche Leistungen nach § 2 zahlt die Auftraggeberin 118,50 € pro
+Vierteljahr einschließlich der gesetzlichen Umsatzsteuer. Die Montage wird einmalig
+mit 249,00 € berechnet.
+
+(2) Rechnungen sind innerhalb von zehn Tagen nach Zugang ohne Abzug zu zahlen. Bei
+Verzug kann das Unternehmen die gesetzlichen Zinsen verlangen.
+
+(3) Das Unternehmen sichert zu, die Vergütung in den ersten zwei Jahren nicht zu
+erhöhen. Spätere Erhöhungen sind auf die Entwicklung des Verbraucherpreisindex
+begrenzt und werden mindestens zwei Monate vorher in Textform mitgeteilt.
+
+(4) Eine Aufrechnung ist nur mit unbestrittenen oder rechtskräftig festgestellten
+Forderungen zulässig.
+
+§ 6 Mängel und Haftung
+
+(1) Das Unternehmen erhält die Anlage während der gesamten Vertragszeit in
+gebrauchsfähigem Zustand. Ist die Nutzung erheblich beeinträchtigt, mindert sich die
+Vergütung für die Dauer der Beeinträchtigung angemessen.
+
+(2) Für Vorsatz und grobe Fahrlässigkeit sowie für Schäden an Leben, Körper und
+Gesundheit haftet das Unternehmen unbeschränkt. Bei einfacher Fahrlässigkeit haftet
+es nur für die Verletzung wesentlicher Pflichten und begrenzt auf den Schaden, der
+bei Verträgen dieser Art typischerweise zu erwarten ist.
+
+(3) Das Unternehmen haftet nicht dafür, dass Rettungskräfte zu einer bestimmten Zeit
+eintreffen. Es übernimmt auch keine Gewähr für die Netze fremder Anbieter.
+
+(4) Für gekauftes Zubehör, das nicht zur überlassenen Anlage gehört, gilt eine
+Gewährleistung von zwei Jahren ab Lieferung.
+
+§ 7 Datenschutz
+
+(1) Die Leitstelle zeichnet Gespräche auf, soweit dies zur Dokumentation eines
+Alarms erforderlich ist. Die Aufzeichnungen werden nach 90 Tagen gelöscht, sofern
+sie nicht zur Klärung eines Vorfalls benötigt werden.
+
+(2) Ereignisprotokolle der Anlage bewahrt das Unternehmen zwölf Monate lang auf. Die
+Auftraggeberin kann jederzeit eine Abschrift verlangen.
+
+(3) Zugriff auf die Daten haben nur die Beschäftigten der Leitstelle und des
+technischen Dienstes. An Polizei und Gerichte werden Daten nur herausgegeben, wenn
+hierfür eine gesetzliche Grundlage besteht. Eine Weitergabe zu Werbezwecken findet
+nicht statt.
+
+(4) Bilder oder Tonaufnahmen aus dem Haus werden nicht angefertigt. Die
+Bewegungsmelder erfassen ausschließlich Wärmeveränderungen und enthalten weder
+Kamera noch Mikrofon.
+
+(5) Fragen zum Datenschutz beantwortet die im Impressum der Internetseite genannte
+beauftragte Person. Ein Beschwerderecht bei der Aufsichtsbehörde bleibt bestehen.
+
+§ 8 Widerrufsrecht
+
+Die Auftraggeberin kann diesen Vertrag binnen vierzehn Tagen ab Unterzeichnung ohne
+Begründung widerrufen. Wünscht sie die Montage vor Ablauf dieser Zeit, schuldet sie
+im Fall des Widerrufs Wertersatz für die bereits erbrachten Leistungen.
+
+§ 9 Laufzeit und Beendigung
+
+(1) Die Leistungen beginnen mit dem Tag, an dem die Anlage betriebsbereit übergeben
+und das Protokoll der Inbetriebnahme von beiden Seiten unterschrieben wird. Von
+diesem Tag an sind beide Seiten für sechsunddreißig Monate gebunden; eine ordentliche
+Lösung vom Vertrag ist erstmals auf das Ende dieser Zeit möglich.
+
+(2) Wird der Vertrag nicht auf das Ende der in Absatz 1 genannten Zeit gelöst, so
+besteht er auf unbestimmte Zeit weiter und kann dann jederzeit beendet werden.
+
+(3) Sowohl im Fall des Absatzes 1 als auch im Fall des Absatzes 2 muss die Erklärung
+der anderen Seite vier Wochen vor dem gewünschten Ende in Textform vorliegen.
+
+(4) Das Recht, sich aus wichtigem Grund ohne Einhaltung einer Frist zu lösen, bleibt
+unberührt. Ein wichtiger Grund liegt für das Unternehmen insbesondere vor, wenn die
+Auftraggeberin mit zwei aufeinanderfolgenden Rechnungen in Verzug ist.
+
+(5) Zieht die Auftraggeberin um, kann die Anlage gegen Erstattung der Montagekosten
+an der neuen Anschrift weiterbetrieben werden.
+
+§ 10 Rückgabe
+
+(1) Nach dem Ende des Vertrages baut das Unternehmen die Geräte innerhalb von drei
+Wochen auf eigene Kosten ab. Bohrlöcher werden verschlossen; ein neuer Anstrich ist
+nicht geschuldet.
+
+(2) Für fehlende oder über die übliche Abnutzung hinaus beschädigte Geräte ist der
+Zeitwert zu ersetzen.
+
+§ 11 Schlussbestimmungen
+
+(1) Änderungen dieses Vertrages bedürfen der Textform. Das gilt auch für die
+Aufhebung dieser Bestimmung.
+
+(2) Sollte eine Regelung unwirksam sein, treten an ihre Stelle die gesetzlichen
+Vorschriften. Die Wirksamkeit der übrigen Regelungen wird dadurch nicht berührt.
+
+(3) Das Unternehmen darf seine Pflichten durch geeignete Dritte erfüllen lassen. Es
+bleibt der Auftraggeberin gegenüber allein verantwortlich.
+
+
+Für das Unternehmen: gez. T. Achterberg
+Auftraggeberin: gez. Mara Vogt

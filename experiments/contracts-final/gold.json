@@ -1,0 +1,22 @@
+{"documents":[
+  {"file": "01-wabenfunk.eml", "contract": true, "provider": "Wabenfunk GmbH", "startsOn": "2025-08-12", "endsOn": null, "term": "P24M", "notice": "P1M", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 17.49, "every": "MONTH"},
+  {"file": "02-stromwechsel-werbung.eml", "contract": false},
+  {"file": "03-elbmark-hausrat.txt", "contract": true, "provider": "Elbmark Versicherung AG", "startsOn": "2024-03-01", "endsOn": "2027-02-28", "term": "P3Y", "notice": "P3M", "renewal": "P1Y", "after": "RENEWS", "cancelTo": null, "amount": 96.8, "every": "YEAR"},
+  {"file": "04-parkgarage.txt", "contract": true, "provider": "Parkgaragen Lindenrode Betriebs-GmbH", "startsOn": "2023-10-01", "endsOn": null, "term": null, "notice": "P4W", "renewal": null, "after": "OPEN", "cancelTo": "MONTH_END", "amount": 68.0, "every": "MONTH"},
+  {"file": "05-greifwerk-kletterhalle.txt", "contract": true, "provider": "Greifwerk Boulder & Seil GmbH", "startsOn": "2026-02-01", "endsOn": null, "term": "P18M", "notice": "P2W", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 52.5, "every": "MONTH"},
+  {"file": "06-jule-samstag.eml", "contract": false},
+  {"file": "07-tagblatt.eml", "contract": true, "provider": "Verlag Lindenroder Tagblatt GmbH & Co. KG", "startsOn": "2024-11-01", "endsOn": null, "term": null, "notice": "P6W", "renewal": null, "after": "OPEN", "cancelTo": "QUARTER_END", "amount": 128.7, "every": "QUARTER"},
+  {"file": "08-kestrel-fibre.txt", "contract": true, "provider": "Kestrel Fibre Ltd", "startsOn": "2026-01-17", "endsOn": null, "term": "P18M", "notice": "P30D", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 33.5, "every": "MONTH"},
+  {"file": "09-gartenfreunde.txt", "contract": true, "provider": "Gartenfreunde Lindenrode-Süd e. V.", "startsOn": "2023-04-23", "endsOn": null, "term": null, "notice": "P6W", "renewal": null, "after": "OPEN", "cancelTo": "YEAR_END", "amount": 84.0, "every": "YEAR"},
+  {"file": "10-loomhouse-sofa.eml", "contract": false},
+  {"file": "11-pannenhilfe-rotfuchs.txt", "contract": true, "provider": "Rotfuchs Mobilhilfe GmbH", "startsOn": "2025-05-19", "endsOn": null, "term": "P1Y", "notice": "P1M", "renewal": "P1Y", "after": "RENEWS", "cancelTo": null, "amount": 59.4, "every": "YEAR"},
+  {"file": "12-coffee-lease-office.eml", "contract": false},
+  {"file": "13-koerperklang-kuendigung.txt", "contract": false},
+  {"file": "14-ondine-audio.eml", "contract": true, "provider": "Ondine Audio B.V.", "startsOn": "2026-09-24", "endsOn": null, "term": "P6M", "notice": null, "renewal": "P6M", "after": "RENEWS", "cancelTo": null, "amount": 41.4, "every": "HALF_YEAR"},
+  {"file": "15-wasser-mahnung.txt", "contract": false},
+  {"file": "16-lernfuchs-nachhilfe.txt", "contract": true, "provider": "Lernfuchs Bildungs-UG (haftungsbeschränkt)", "startsOn": "2026-09-14", "endsOn": "2027-07-31", "term": null, "notice": null, "renewal": null, "after": "ENDS", "cancelTo": null, "amount": 129.0, "every": "MONTH"},
+  {"file": "17-penny-wren-newsletter.eml", "contract": false},
+  {"file": "18-velvet-spoke-bike.txt", "contract": true, "provider": "Velvet Spoke Leasing Ltd", "startsOn": "2026-03-09", "endsOn": "2029-03-08", "term": "P36M", "notice": null, "renewal": null, "after": "ENDS", "cancelTo": null, "amount": 74.9, "every": "MONTH"},
+  {"file": "19-blankeputz.eml", "contract": true, "provider": "Blankeputz Gebäudeservice GmbH", "startsOn": null, "endsOn": null, "term": null, "notice": "P10D", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 184.0, "every": "MONTH"},
+  {"file": "20-tintenfass-software.txt", "contract": true, "provider": "Tintenfass Software GmbH", "startsOn": "2026-06-03", "endsOn": null, "term": "P12M", "notice": "P7D", "renewal": "P12M", "after": "RENEWS", "cancelTo": null, "amount": 89.0, "every": "YEAR"}
+]}

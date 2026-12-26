@@ -5,12 +5,14 @@ package dev.rabauer.quanta.backend.jooq;
 
 
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartContract;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartNote;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 import dev.rabauer.quanta.backend.jooq.tables.Extraction;
 import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartCaseRecord;
+import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartContractRecord;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartDocumentRecord;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartNoteRecord;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartObligationRecord;
@@ -37,6 +39,7 @@ public class Keys {
     // -------------------------------------------------------------------------
 
     public static final UniqueKey<CounterpartCaseRecord> COUNTERPART_CASE_PKEY = Internal.createUniqueKey(CounterpartCase.COUNTERPART_CASE, DSL.name("counterpart_case_pkey"), new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true);
+    public static final UniqueKey<CounterpartContractRecord> COUNTERPART_CONTRACT_PKEY = Internal.createUniqueKey(CounterpartContract.COUNTERPART_CONTRACT, DSL.name("counterpart_contract_pkey"), new TableField[] { CounterpartContract.COUNTERPART_CONTRACT.ID }, true);
     public static final UniqueKey<CounterpartDocumentRecord> COUNTERPART_DOCUMENT_PKEY = Internal.createUniqueKey(CounterpartDocument.COUNTERPART_DOCUMENT, DSL.name("counterpart_document_pkey"), new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.SOURCE_PATH }, true);
     public static final UniqueKey<CounterpartNoteRecord> COUNTERPART_NOTE_PKEY = Internal.createUniqueKey(CounterpartNote.COUNTERPART_NOTE, DSL.name("counterpart_note_pkey"), new TableField[] { CounterpartNote.COUNTERPART_NOTE.ID }, true);
     public static final UniqueKey<CounterpartObligationRecord> COUNTERPART_OBLIGATION_PKEY = Internal.createUniqueKey(CounterpartObligation.COUNTERPART_OBLIGATION, DSL.name("counterpart_obligation_pkey"), new TableField[] { CounterpartObligation.COUNTERPART_OBLIGATION.ID }, true);
@@ -47,6 +50,7 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<CounterpartContractRecord, CounterpartDocumentRecord> COUNTERPART_CONTRACT__COUNTERPART_CONTRACT_DOCUMENT_FKEY = Internal.createForeignKey(CounterpartContract.COUNTERPART_CONTRACT, DSL.name("counterpart_contract_document_fkey"), new TableField[] { CounterpartContract.COUNTERPART_CONTRACT.SOURCE_PATH }, Keys.COUNTERPART_DOCUMENT_PKEY, new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.SOURCE_PATH }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.CASCADE);
     public static final ForeignKey<CounterpartDocumentRecord, CounterpartCaseRecord> COUNTERPART_DOCUMENT__COUNTERPART_DOCUMENT_CASE_FKEY = Internal.createForeignKey(CounterpartDocument.COUNTERPART_DOCUMENT, DSL.name("counterpart_document_case_fkey"), new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.CASE_ID }, Keys.COUNTERPART_CASE_PKEY, new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<CounterpartNoteRecord, CounterpartCaseRecord> COUNTERPART_NOTE__COUNTERPART_NOTE_CASE_FKEY = Internal.createForeignKey(CounterpartNote.COUNTERPART_NOTE, DSL.name("counterpart_note_case_fkey"), new TableField[] { CounterpartNote.COUNTERPART_NOTE.CASE_ID }, Keys.COUNTERPART_CASE_PKEY, new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<CounterpartObligationRecord, CounterpartCaseRecord> COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_CASE_FKEY = Internal.createForeignKey(CounterpartObligation.COUNTERPART_OBLIGATION, DSL.name("counterpart_obligation_case_fkey"), new TableField[] { CounterpartObligation.COUNTERPART_OBLIGATION.CASE_ID }, Keys.COUNTERPART_CASE_PKEY, new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);

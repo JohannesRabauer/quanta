@@ -1,0 +1,234 @@
+KESTREL FIBRE LTD
+Contract Information and Residential Terms
+
+Customer: Mara Vogt
+Account number: KF-2209-4417
+Service address: Flat 3, 18 Tanner's Row, Eastmere (the "Premises")
+Date of this document: 5 January 2026
+
+
+PART A - WHAT YOU HAVE ORDERED
+
+Package                 Kestrel Home 300
+Download speed          normally 290 Mbps, minimum guaranteed 150 Mbps
+Upload speed            normally 48 Mbps
+Router                  Kestrel Hub 2, on loan
+Service Start Date      17 January 2026
+Activation fee          £15.00, payable once with the first bill
+Monthly charge          £33.50
+Phone line              not included
+
+Engineer visit: 17 January 2026, between 8am and 1pm. Someone over the age of 18
+must be at home.
+
+
+PART B - TERMS
+
+1. About these terms
+
+1.1 These terms apply between you and Kestrel Fibre Ltd ("Kestrel", "we", "us").
+They cover the broadband service listed in Part A and the equipment we lend you.
+
+1.2 If something in Part A differs from Part B, Part A wins.
+
+1.3 We have tried to write these terms in plain English. If anything is unclear,
+ask us before the engineer comes.
+
+
+2. Installing the service
+
+2.1 We will bring a fibre cable to a wall socket inside the Premises. The
+position of the socket is agreed with you on the day. Up to twenty metres of
+internal cabling are included. Longer runs are charged at £4 per metre.
+
+2.2 You need permission from the owner of the building if you rent. We may ask to
+see it. We are not responsible for a dispute between you and your landlord.
+
+2.3 If nobody is at home at the agreed time, we will offer you another visit. We
+charge £25 for the second and any later missed visit.
+
+2.4 If we cannot connect the Premises for technical reasons, we will tell you
+within ten working days and return anything you have paid.
+
+2.5 Small holes and marks are part of a normal installation. We will fill holes
+that are no longer needed, but we do not repaint or redecorate.
+
+
+3. Equipment on loan
+
+3.1 The router and the wall unit belong to us. You may not sell them, open them
+or lend them to somebody else.
+
+3.2 If the router develops a fault, we replace it free of charge, normally within
+two working days. This does not apply where it was damaged by liquid, by a fall
+or by an unsuitable power supply.
+
+3.3 When the service ends, you have 21 days to send the router back in the
+prepaid bag. After that we may charge £45.
+
+3.4 You may use your own router. We cannot then help with faults inside your home
+network, and the guaranteed minimum speed is measured at the wall unit only.
+
+
+4. Using the service
+
+4.1 The service is for a private household. You may work from home on it, but you
+may not resell it or use it to run a public hotspot.
+
+4.2 You may not use the service to send bulk messages, to attack other systems or
+to do anything unlawful. If you do, we may restrict the service immediately and
+will tell you why.
+
+4.3 There is no download limit. If a line carries so much traffic that neighbours
+are affected, we may ask you to spread large transfers over the night hours.
+
+4.4 You are responsible for what happens over your connection, including what
+guests do. Please keep your wireless password private.
+
+
+5. Speed and faults
+
+5.1 The speeds in Part A are measured at the wall unit with a cable. Wireless
+speeds are lower and depend on walls, distance and the age of your devices.
+
+5.2 If the speed stays below the guaranteed minimum for three days in a row, tell
+us. We have 30 days to put it right. If we do not manage that, you may leave
+without paying anything for the remaining time.
+
+5.3 If the service fails completely and is not repaired within two full working
+days, we credit your account with £9.33 for each further day. You do not have to
+ask for this.
+
+5.4 Planned maintenance takes place between midnight and 5am. We announce it on
+our status page at least five days in advance.
+
+5.5 We do not pay compensation when the fault was caused by a power cut in your
+building, by building work you ordered or by equipment that is not ours.
+
+
+6. Charges and bills
+
+6.1 The first bill contains the activation fee and the charge for the days from
+the Service Start Date to the end of that month. After that we bill one month in
+advance.
+
+6.2 Bills are sent by email and are due fourteen days after the bill date. We
+collect the amount by direct debit unless you have agreed something else with us.
+
+6.3 If a payment fails, we try again after five working days. We then charge a
+late fee of £6. If a bill is still unpaid after 30 days, we may slow the service
+down, and after 45 days we may suspend it. You still have to pay for that time.
+
+6.4 If you believe a bill is wrong, tell us within three months. You may hold
+back the disputed part while we look into it.
+
+6.5 On 1 April each year from 2027 the monthly charge goes up by £2.00. This
+increase is part of what you agree to now and does not give you a right to leave
+early.
+
+
+7. Moving home
+
+7.1 Tell us at least four weeks before you move. If we can serve your new
+address, we will move the service and charge £20 for the work.
+
+7.2 Moving the service does not start a new contract, and the time already served
+counts.
+
+7.3 If we cannot serve the new address, you may end the contract on the day you
+move out. We will ask for proof, such as a new tenancy agreement.
+
+
+8. Changes we may make
+
+8.1 We may change these terms if the law changes, if a supplier changes its
+prices or technology, or to correct a mistake.
+
+8.2 If a change is not in your favour, we will write to you at least one month
+before it applies, and you may leave free of charge until the day it does.
+
+
+9. Changing your mind
+
+9.1 You may cancel within 14 days of the day this contract is made, without giving
+a reason. If you asked us to begin work inside those 14 days, you pay for the
+service used up to that point.
+
+9.2 A form is on our website, but any clear statement will do.
+
+
+9.3 If you cancel after the socket has been fitted, we leave the wall socket where
+it is and collect only the router. You may also change to a slower or faster
+package once in every six months. A change of package takes effect with the next
+bill, costs nothing and leaves all the dates in this contract as they are.
+
+9.4 If you ordered a mesh extender or another accessory together with the
+service, that is a separate sale. You may return accessories within 30 days if
+they are complete and in their original box. Accessories carry a warranty of two
+years. A fault in an accessory does not affect your broadband contract.
+
+9.5 If you need extra support, for example because you rely on a telecare alarm,
+please tell us. We then give repairs at your address priority, send bills in
+large print or in another format on request, and let you name a friend or relative
+who may speak to us for you. You can add or remove this person at any time. We
+note only what we need in order to help, and we ask you once in every twelve
+months whether the information is still correct.
+
+9.6 Vouchers and welcome gifts are sent within 60 days of the Service Start Date.
+They cannot be exchanged for cash. If you cancel under clause 9.1, any voucher
+that has not been used becomes invalid.
+
+
+10. How long this runs and how it stops
+
+10.1 You are taking the service for a minimum of eighteen months from the Service
+Start Date.
+
+10.2 We will email you between ten and forty days before the minimum period is
+over to tell you so and to list our current offers.
+
+10.3 The service does not stop by itself when the minimum period is over. It
+simply carries on, on a rolling basis with no new minimum period, at the monthly
+charge that applies at that time.
+
+10.4 To stop it, at the end of the minimum period or at any time later, give us
+thirty days' notice. You can do that by phone, by email, in your account or by
+letter. If you switch to another supplier, the new supplier can do this for you.
+
+10.5 If you want to stop before the minimum period is over and none of the
+special cases in these terms applies, we charge £19 for each full month that is
+left.
+
+10.6 We may end the contract with one month's notice if we stop offering
+broadband in your area, and at once if you seriously break these terms.
+
+
+11. Our responsibility to you
+
+11.1 We do not limit our responsibility for death or injury caused by our
+negligence, for fraud, or for anything else the law does not let us limit.
+
+11.2 Otherwise we are responsible for losses that both of us could have foreseen,
+up to £5,000 in any period of twelve months. We are not responsible for business
+losses.
+
+11.3 Please keep copies of your data. We cannot restore files that were lost
+because a transfer was interrupted.
+
+
+12. Complaints and privacy
+
+12.1 Write to complaints@kestrelfibre.example or call us. We aim to answer within
+five working days. If we have not solved the matter after eight weeks, you may
+take it to the independent ombudsman, which costs you nothing.
+
+12.2 We use your personal information to provide the service and to send bills. We
+keep billing records for six years and connection logs for as long as the law
+requires.
+
+12.3 We will only send you marketing if you have said yes. You can change your
+mind at any time.
+
+
+Kestrel Fibre Ltd, 1 Quayside Exchange, Eastmere
+help@kestrelfibre.example

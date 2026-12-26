@@ -79,6 +79,32 @@ const REQUEST = {
   },
 };
 
+const CANCELLATION = {
+  en: {
+    subject: (name) => `Cancellation: ${name}`,
+    body: (name, end) => ['Dear Sir or Madam,',
+      `I hereby cancel my contract “${name}” with effect from ${end ? `${end}, or otherwise the next possible date` : 'the next possible date'}.`,
+      'Please confirm in writing that you have received this cancellation, and the day on which the contract ends.',
+      'If you have a direct debit mandate from me for this contract, I revoke it with effect from the end of the contract.'],
+  },
+  de: {
+    subject: (name) => `Kündigung: ${name}`,
+    body: (name, end) => ['Sehr geehrte Damen und Herren,',
+      `hiermit kündige ich meinen Vertrag „${name}“ ${end ? `zum ${end}, hilfsweise zum nächstmöglichen Termin` : 'zum nächstmöglichen Termin'}.`,
+      'Bitte bestätigen Sie mir schriftlich den Eingang dieser Kündigung und den Tag, an dem der Vertrag endet.',
+      'Eine für diesen Vertrag erteilte Einzugsermächtigung widerrufe ich zum Vertragsende.'],
+  },
+};
+
+/** @param endsOn the day the contract ends if it is cancelled in time, or null for "as soon as possible" */
+export function composeCancellation({ language, me, name, references = [], endsOn }) {
+  const t = CANCELLATION[language];
+  return {
+    subject: `${t.subject(name)}${references.length ? ` (${TEXTS[language].reference} ${references.join(', ')})` : ''}`,
+    body: [...t.body(name, endsOn ? longDate(endsOn, language) : null), `${TEXTS[language].bye}\n${me || ''}`.trim()].join('\n\n'),
+  };
+}
+
 /** Asks an organisation what it has stored about the user. */
 export function composeDataRequest({ language, due, me, references = [] }) {
   const t = REQUEST[language];

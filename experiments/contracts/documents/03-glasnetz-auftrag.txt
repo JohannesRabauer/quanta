@@ -1,0 +1,37 @@
+GLASNETZ SÜD GmbH                                Vertragszusammenfassung
+Faserstraße 21, 79999 Rheinwinkel                Erstellt am 19.08.2024
+
+Kunde:            Mara Vogt, Lindenstieg 8, 70999 Neckarbrunn
+Kundennummer:     GN 4410-8827
+Produkt:          GlasnetzZuhause 250
+
+---------------------------------------------------------------------------
+Leistung                        | Wert
+---------------------------------------------------------------------------
+Download maximal                | 250 Mbit/s
+Download normalerweise          | 225 Mbit/s
+Upload maximal                  | 100 Mbit/s
+Festnetz-Flatrate               | enthalten
+Router GlasBox 3                | Leihgerät, kostenlos
+---------------------------------------------------------------------------
+Preise                          |
+---------------------------------------------------------------------------
+Monatlicher Grundpreis          | 44,95 EUR
+Einmalig: Bereitstellung        | 69,95 EUR
+Preisgarantie                   | 12 Monate
+---------------------------------------------------------------------------
+Laufzeit und Kündigung          |
+---------------------------------------------------------------------------
+Vertragsbeginn                  | 01.09.2024
+Mindestvertragslaufzeit         | 24 Monate
+Kündigungsfrist                 | 4 Wochen
+Kündbar erstmals                | zum Ende der Mindestvertragslaufzeit
+Nach der Mindestlaufzeit        | unbefristet, jederzeit mit der oben
+                                | genannten Frist kündbar
+---------------------------------------------------------------------------
+
+Störungen melden Sie bitte unter der Rufnummer auf Ihrer Rechnung. Dauert
+eine vollständige Störung länger als zwei Kalendertage, steht Ihnen eine
+Entschädigung zu.
+
+Das Leihgerät ist innerhalb von 14 Tagen nach Vertragsende zurückzusenden.

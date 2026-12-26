@@ -140,7 +140,7 @@ class CounterpartTextTest {
         var o = new CounterpartViews.ObligationView(5, "/a", 1L, "Müller; Söhne", "Kaution, Teil 2", Side.THEM,
                 "Kaution überweisen", LocalDate.of(2026, 12, 31), "Wir überweisen,\nbis zum 31.12.2026 an Sie persönlich zurück",
                 ObligationStatus.CONFIRMED, null, null, false, null, null, null);
-        String ics = CounterpartCalendar.of(List.of(o), java.time.Instant.EPOCH);
+        String ics = CounterpartCalendar.of(List.of(o), List.of(), LocalDate.of(2026, 12, 1), java.time.Instant.EPOCH);
         assertTrue(ics.contains("DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n"));
         assertTrue(ics.lines().allMatch(l -> l.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 75));
         String unfolded = ics.replace("\r\n ", "");

@@ -90,6 +90,7 @@ public final class CounterpartViews {
     public record SourceView(String path, String text, List<Highlight> highlights) {
     }
 
+    /** @param obligationId the obligation, or minus the id of a contract */
     public record Highlight(long obligationId, int start, int end) {
     }
 

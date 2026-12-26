@@ -8,6 +8,7 @@ import dev.rabauer.quanta.backend.jooq.Indexes;
 import dev.rabauer.quanta.backend.jooq.Keys;
 import dev.rabauer.quanta.backend.jooq.Public;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase.CounterpartCasePath;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartContract.CounterpartContractPath;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation.CounterpartObligationPath;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartDocumentRecord;
 
@@ -216,6 +217,19 @@ public class CounterpartDocument extends TableImpl<CounterpartDocumentRecord> {
             _counterpartCase = new CounterpartCasePath(this, Keys.COUNTERPART_DOCUMENT__COUNTERPART_DOCUMENT_CASE_FKEY, null);
 
         return _counterpartCase;
+    }
+
+    private transient CounterpartContractPath _counterpartContract;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.counterpart_contract</code> table
+     */
+    public CounterpartContractPath counterpartContract() {
+        if (_counterpartContract == null)
+            _counterpartContract = new CounterpartContractPath(this, null, Keys.COUNTERPART_CONTRACT__COUNTERPART_CONTRACT_DOCUMENT_FKEY.getInverseKey());
+
+        return _counterpartContract;
     }
 
     private transient CounterpartObligationPath _counterpartObligation;

@@ -1,6 +1,7 @@
 // Counterpart: cases, timelines, and who owes what by when. Rendered with the helpers of app.js; like there, all
 // document content is inserted as text nodes, never as markup.
 import { composeDataRequest, composeLetter, guessLanguage, longDate } from './letter.js';
+import { createContracts } from './contracts.js';
 import { newsSince, silentCases, trackRecords } from './insights.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
@@ -88,6 +89,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
   let status = null;
   let overview = null;
   let history = null;
+  let contracts = null;
   let inbox = null; // whether letters can be added here, and the mailbox
   let insight = null; // { caseId, question, busy, answer, check, error }: what the model was asked about the open case
   let detail = null;
@@ -109,6 +111,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
   const goCase = (id, patch = {}) => go({ caseId: id, ...patch });
   const openQuote = (o) => goCase(o.caseId, { doc: o.path, duty: o.id });
   const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+  const radar = createContracts({ $, h, api, plural, state, go, ui: { ask, change, button: (...args) => button(...args), day, money, daysUntil, isoDay, inDays, today, send, monogram, letterSheet } });
   const isLate = (o) => o.status === 'CONFIRMED' && daysUntil(o.due) < 0;
   const button = (label, name, onclick, cls = '', attrs = {}) => h('button', { type: 'button', class: `btn btn-sm ${cls}`, onclick, ...attrs },
     name ? icon(name, 'icon-sm') : null, label);
@@ -124,10 +127,17 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
         api('/counterpart/overview'),
         api('/counterpart/history'),
         api('/inbox/status'),
+        radar.load(),
         state.caseId ? api(`/counterpart/cases/${enc(state.caseId)}`) : null,
       ]);
       if (mine !== seq) return;
-      [status, overview, history, inbox, detail] = results;
+      [status, overview, history, inbox, contracts, detail] = results;
+      const caseId = state.act === 'cancel' && (contracts.find((c) => c.id === -state.duty) || {}).caseId;
+      if (caseId) {
+        const own = await api(`/counterpart/cases/${enc(caseId)}`);
+        if (mine !== seq) return;
+        detail = own;
+      }
       error = null;
     } catch (e) {
       if (mine !== seq) return;
@@ -476,14 +486,19 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
   /** Things no deadline points to: letters that came in, and cases where nobody answers. */
   function worthALook() {
     const news = newsSince(history, seenUntil());
-    const silent = silentCases(history, isoDay(today()));
-    if (!news.length && !silent.length) return null;
-    const line = (c, name, title, note) => h('li', {}, h('button', { type: 'button', class: 'look', onclick: () => goCase(c.id) },
+    // a signed contract looks like a letter of one's own, but nobody has to answer it
+    const contractOnly = (c) => overview.cases.some((x) => x.id === c.id && x.documents === 1) && contracts.some((x) => x.caseId === c.id);
+    const silent = silentCases(history, isoDay(today())).filter((s) => !contractOnly(s.case));
+    const { soon, review } = radar.news(contracts);
+    if (!news.length && !silent.length && !soon.length && !review) return null;
+    const line = (c, name, title, note, open = () => goCase(c.id)) => h('li', {}, h('button', { type: 'button', class: 'look', onclick: open },
       icon(name), h('span', {}, h('strong', { text: title }), h('span', { class: 'muted', text: note }))));
     return h('section', { 'aria-labelledby': 'l-look' },
       h('div', { class: 'case-heading' }, h('h2', { id: 'l-look', text: 'Worth a look' }),
         news.length ? button('Mark as read', 'check', () => { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch { /* nothing to remember */ } render(); }, 'btn-ghost') : null),
       h('ul', { class: 'looks' },
+        soon.map((c) => line(c, 'calendar', `Last day to cancel ${c.organisation}: ${day(c.outlook.cancelBy)}`, `${c.name}, ${radar.until(c.outlook.cancelBy)}`, () => go({ act: 'cancel', duty: -c.id }))),
+        review ? line(null, 'sparkle', `${plural(review, 'contract')} found`, 'Check the terms to put them on the radar', () => go({ act: 'contracts' })) : null,
         news.slice(0, 6).map((n) => line(n.case, 'mail', `${plural(n.count, 'new letter')} from ${n.case.organisation}`, n.case.title)),
         silent.slice(0, 6).map((s) => line(s.case, 'message', `No answer from ${s.case.organisation} for ${plural(s.days, 'day')}`, `You wrote last: ${s.case.title}`))));
   }
@@ -652,7 +667,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
         column('l-me', 'You owe them', groups.me, 'You have no open deadlines.', 'ME')),
       h('section', { 'aria-labelledby': 'l-cases' },
         h('div', { class: 'case-heading' }, h('h2', { id: 'l-cases', text: 'Cases' }),
-          h('div', { class: 'case-heading-tools' }, button('Who keeps their word?', 'layers', () => go({ act: 'orgs' }), 'btn-ghost'),
+          h('div', { class: 'case-heading-tools' }, button('Contracts', 'calendar', () => go({ act: 'contracts' }), 'btn-ghost'), button('Who keeps their word?', 'layers', () => go({ act: 'orgs' }), 'btn-ghost'),
           openCases.length > 5 ? h('input', { type: 'search', placeholder: 'Find a case', 'aria-label': 'Find a case', value: filter, oninput: (e) => { filter = e.target.value; const wantedNow = filter.trim().toLowerCase(); mount(list, openCases.filter((c) => `${c.organisation} ${c.title}`.toLowerCase().includes(wantedNow)).map(caseRow)); if (!list.children.length) list.append(h('li', { class: 'muted', text: 'No case matches.' })); } }) : null)),
         list,
         closed.length ? h('details', {}, h('summary', { text: plural(closed.length, 'closed case') }), h('ul', { class: 'case-list' }, closed.map(caseRow))) : null,
@@ -811,7 +826,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
       h('div', { class: 'source-head' },
         h('h3', { text: name }),
         h('a', { class: 'btn btn-sm', href: original, target: '_blank', rel: 'noopener' }, icon('external', 'icon-sm'), 'Original'),
-        state.act ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close document', onclick: () => navigate({ doc: '', duty: null }) }, icon('x'))),
+        state.act && state.act !== 'contracts' ? null : h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close document', onclick: () => navigate({ doc: '', duty: null }) }, icon('x'))),
       source.error ? h('p', { class: 'field-error', role: 'alert', text: source.error.message })
         : h('div', { class: 'paper', tabindex: '0', role: 'region', 'aria-label': 'Text of the document' },
           highlightParts(source.text, source.highlights).map((p) => (p.id ? h('mark', { 'data-active': String(p.id === duty), text: p.text }) : p.text))),
@@ -878,12 +893,12 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
       letterSheet(subject, text, sent, '“I have sent it” keeps the letter in the record and moves the deadline to the new date. Quanta itself sends nothing.'));
   }
 
-  function letterSheet(subject, text, sent, note) {
+  function letterSheet(subject, text, sent, note, contact = detail && detail.contact) {
     return h('section', { class: 'letter-sheet', 'aria-label': 'Letter' },
       h('div', { class: 'field' }, h('label', { for: 'letter-subject', text: 'Subject' }), subject),
       h('div', { class: 'field' }, h('label', { for: 'letter-text', text: 'Letter' }), text),
       h('div', { class: 'letter-actions' },
-        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { window.location.href = `mailto:${enc(detail.contact || '')}?subject=${enc(subject.value)}&body=${enc(text.value.replace(/\n/g, '\r\n'))}`; } }, icon('mail'), 'Open in your mail program'),
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { window.location.href = `mailto:${enc(contact || '')}?subject=${enc(subject.value)}&body=${enc(text.value.replace(/\n/g, '\r\n'))}`; } }, icon('mail'), 'Open in your mail program'),
         h('button', { type: 'button', class: 'btn', onclick: () => copy(`${subject.value}\n\n${text.value}`, 'Letter copied') }, icon('copy'), 'Copy'),
         h('button', { type: 'button', class: 'btn', onclick: sent }, icon('check'), 'I have sent it')),
       h('p', { class: 'small muted', text: note }));
@@ -972,19 +987,24 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
           : h('button', { class: 'btn btn-primary', type: 'button', onclick: load }, icon('refresh'), 'Try again'))));
       return;
     }
-    if (!status || !overview || !history || !inbox || (state.caseId && !detail)) {
+    if (!status || !overview || !history || !inbox || !contracts || (state.caseId && !detail)) {
       mount(body(), h('div', { class: 'skeleton', 'aria-hidden': 'true' }, h('div', { class: 'skeleton-row' }), h('div', { class: 'skeleton-row' })));
       return;
     }
     const inCase = state.caseId && state.act;
+    const cancelling = state.act === 'cancel';
     const back = state.caseId || state.act || state.doc
-      ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm case-back', onclick: () => (inCase ? goCase(state.caseId) : go({})) }, icon('arrow-left', 'icon-sm'), inCase ? 'Back to the case' : 'All cases') : null;
+      ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm case-back', onclick: () => (inCase ? goCase(state.caseId) : go(cancelling ? { act: 'contracts' } : {})) }, icon('arrow-left', 'icon-sm'), inCase ? 'Back to the case' : cancelling ? 'All contracts' : 'All cases') : null;
+    if (cancelling) {
+      mount(body(), back, radar.cancelPage(contracts, detail, status.me));
+      return;
+    }
     if (inCase) {
       mount(body(), back, state.act === 'letter' ? letterPage() : state.act === 'request' ? requestPage() : recordPage());
       return;
     }
     const pane = sourcePane();
-    const main = state.act === 'review' ? review() : state.act === 'orgs' ? orgsPage() : state.caseId ? casePage() : state.doc ? null : home();
+    const main = state.act === 'review' ? review() : state.act === 'orgs' ? orgsPage() : state.act === 'contracts' ? radar.page(contracts) : state.caseId ? casePage() : state.doc ? null : home();
     mount(body(), back, h('div', { class: `case-layout${pane ? ' has-source' : ''}` }, h('div', { class: 'case-main' }, main), pane));
     if (pane && justOpened && state.act !== 'review' && window.matchMedia('(max-width: 959px)').matches) pane.scrollIntoView({ block: 'start' });
     justOpened = false;

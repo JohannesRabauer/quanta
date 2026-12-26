@@ -39,7 +39,12 @@ extracted before the sender, date and subject were kept have to be extracted aga
   the case. No model writes in it and Quanta sends nothing; it opens in your mail program. "I have sent it" keeps the
   letter in the record and sets the new deadline; the date that was missed first is kept.
 - **Print the record:** dates, chronology, quotes and file names on paper or as PDF.
-- **Calendar:** `/counterpart/calendar.ics` holds the confirmed deadlines, to import or to subscribe to.
+- **Contracts:** the contracts found in your documents, what they cost per month, and the last day to cancel each one,
+  over the next twelve months. 45 days before that day they also appear under "Worth a look". Contracts can be added by hand.
+- **Write a cancellation:** a template in German or English for the date worked out. "I have sent it" takes the contract
+  off the radar and, if it belongs to a case, keeps the letter there and expects a written confirmation within two weeks.
+- **Calendar:** `/counterpart/calendar.ics` holds the confirmed deadlines and the last days to cancel confirmed
+  contracts (with a reminder three weeks before), to import or to subscribe to.
 
 ## How it works
 
@@ -59,6 +64,16 @@ extracted before the sender, date and subject were kept have to be extracted aga
 
 6. "Sie erhalten 900 Euro bis …" is a promise of the writer, whatever the model says about who has to act.
 
+7. `ContractAnalyst`: only for documents that name a length of time or speak of cancelling, and not for your own mails.
+   The model names start, end, term, notice, renewal and price; `ContractFinder` looks for the sentence or table line
+   that says so (`Clauses`) and drops every value for which there is none. A second question settles whose contract it
+   is: adverts and other people's contracts are left out. Of long terms and conditions the model sees the beginning and the
+   passages about duration and cancellation.
+
+`ContractTerms` then works out the last day to cancel; no model is involved. The full notice period lies between that day
+and the end of the contract: three months before 31 March is 31 December. A renewed contract counts from its first
+end. If the start or the notice period is missing, the page asks for it instead of guessing a date.
+
 On request, never in the background (`CaseInsightService`, prompts in `CaseAssistant`): the record of a case goes to the
 model, and code looks up every quote it returns. Your questions are found by code (sentences ending in a question mark).
 A found answer and a found contradiction each get a second look at just the two sentences, because the model takes any
@@ -68,8 +83,8 @@ the newest.
 Everything found is a suggestion. It becomes a deadline only when you confirm it. Later runs never overwrite your
 decisions, and documents you worked with are kept when their file disappears.
 
-Tables: `counterpart_case`, `counterpart_document`, `counterpart_obligation`, `counterpart_note` (V3 to V5 migrations).
-API: see `CounterpartResource`.
+Tables: `counterpart_case`, `counterpart_document`, `counterpart_obligation`, `counterpart_note`, `counterpart_contract` (V3 to V6 migrations).
+API: see `CounterpartResource` and `ContractResource`.
 
 The model is the named chat model `counterpart` (`quarkus.langchain4j.ollama.counterpart.chat-model.model-name`), by
 default the one used for indexing. With the OpenAI profile, documents are sent to OpenAI.
@@ -83,4 +98,8 @@ default the one used for indexing. With the OpenAI profile, documents are sent t
   wrong too. "Correct…" > "I wrote this" turns both around. E-mails are not affected.
 - "Find gaps" misses things: in a test it found 2 of 4 planted contradictions (`experiments/counterpart`). Treat it as a
   hint where to read again.
+- Contracts: the dates follow from the document alone. Statutory rights are not considered (in Germany, for example, many
+  consumer contracts made since March 2022 can be cancelled monthly after the first term), nor are special rights to
+  cancel, later changes to a contract, or a term that began anew when you switched tariffs. Check the quoted passages before you
+  confirm a contract, and send a cancellation well before the last day: it has to arrive by then.
 - No accounts: like the rest of Quanta, anyone who can open the page sees everything. No legal advice.

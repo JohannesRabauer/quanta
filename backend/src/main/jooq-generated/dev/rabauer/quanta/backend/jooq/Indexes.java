@@ -4,6 +4,7 @@
 package dev.rabauer.quanta.backend.jooq;
 
 
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartContract;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartNote;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
@@ -24,6 +25,7 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index COUNTERPART_CONTRACT_DOCUMENT = Internal.createIndex(DSL.name("counterpart_contract_document"), CounterpartContract.COUNTERPART_CONTRACT, new OrderField[] { CounterpartContract.COUNTERPART_CONTRACT.SOURCE_PATH }, false);
     public static final Index COUNTERPART_DOCUMENT_CASE = Internal.createIndex(DSL.name("counterpart_document_case"), CounterpartDocument.COUNTERPART_DOCUMENT, new OrderField[] { CounterpartDocument.COUNTERPART_DOCUMENT.CASE_ID }, false);
     public static final Index COUNTERPART_NOTE_CASE = Internal.createIndex(DSL.name("counterpart_note_case"), CounterpartNote.COUNTERPART_NOTE, new OrderField[] { CounterpartNote.COUNTERPART_NOTE.CASE_ID }, false);
     public static final Index COUNTERPART_OBLIGATION_CASE = Internal.createIndex(DSL.name("counterpart_obligation_case"), CounterpartObligation.COUNTERPART_OBLIGATION, new OrderField[] { CounterpartObligation.COUNTERPART_OBLIGATION.CASE_ID }, false);

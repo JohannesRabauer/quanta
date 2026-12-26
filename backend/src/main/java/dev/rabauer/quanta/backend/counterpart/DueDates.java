@@ -108,6 +108,20 @@ public final class DueDates {
         return documentDate == null ? Optional.of(date) : firstOnOrAfter(documentDate, date.getMonthValue(), date.getDayOfMonth());
     }
 
+    /** The first complete date in a text. */
+    static Optional<LocalDate> first(String text) {
+        for (Mention m : mentions(text)) {
+            try {
+                if (m.year() != null) {
+                    return Optional.of(LocalDate.of(m.year(), m.month(), m.day()));
+                }
+            } catch (DateTimeException e) {
+                // no such day
+            }
+        }
+        return Optional.empty();
+    }
+
     private static Optional<LocalDate> firstOnOrAfter(LocalDate start, int month, int day) {
         for (int year = start.getYear(); year <= start.getYear() + 4; year++) { // + 4: 29 February
             try {

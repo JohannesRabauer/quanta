@@ -60,7 +60,7 @@ public class CounterpartService {
     private static final Logger LOG = Logger.getLogger(CounterpartService.class);
 
     /** Bump when prompt or checks change: every document is analysed again (the user's decisions are kept). */
-    static final int ANALYSIS_VERSION = 3;
+    static final int ANALYSIS_VERSION = 4;
 
     /** After this many failures in a row the model is probably down; the rest waits for the next run. */
     static final int MAX_FAILURES_IN_A_ROW = 3;
@@ -84,6 +84,12 @@ public class CounterpartService {
 
     @Inject
     CounterpartAnalyst analyst;
+
+    @Inject
+    ContractFinder contractFinder;
+
+    @Inject
+    ContractRepository contracts;
 
     @Inject
     Inbox inbox;
@@ -299,7 +305,13 @@ public class CounterpartService {
         Analysed result = check(source.path(), extraction.textSha256, text, sorting, obligations, candidates, names(),
                 repository.authorSetByUser(source.path()).orElse(null));
         result = withOverlooked(result, text, overlooked);
-        repository.store(secondLook(result, text, candidates), Instant.now());
+        result = secondLook(result, text, candidates);
+        boolean fromMe = MailHeader.parse(text).map(h -> h.isFromAny(names())).orElse(false);
+        Optional<ContractFinder.Found> contract = fromMe || overlooked.isEmpty() ? Optional.empty()
+                : contractFinder.find(overlooked, result.date(), names().getFirst(), maxChars);
+        Instant now = Instant.now();
+        repository.store(result, now);
+        contracts.store(source.path(), contract, now);
     }
 
     /** Has the model judge the sentences with a deadline that it did not mention when reading the whole document. */

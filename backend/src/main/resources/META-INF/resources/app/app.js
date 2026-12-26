@@ -172,8 +172,8 @@ function readUrl() {
     file: p.get('file') || '',
     caseId: id('case'),
     doc: p.get('doc') || '',
-    duty: id('duty'),
-    act: ['review', 'letter', 'record', 'orgs', 'request'].includes(p.get('act')) ? p.get('act') : '',
+    duty: /^-?\d{1,15}$/.test(p.get('duty') || '') ? Number(p.get('duty')) : null, // negative: a contract
+    act: ['review', 'letter', 'record', 'orgs', 'request', 'contracts', 'cancel'].includes(p.get('act')) ? p.get('act') : '',
     filters: {
       ext: (p.get('ext') || '').trim().replace(/^\./, '').toLowerCase(),
       from: date('from'),

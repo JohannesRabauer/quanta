@@ -347,7 +347,8 @@ Ollama setup the question and the file summaries never leave the machine.
 Every organisation has a file on you; the **Cases** tab is yours on them. It sorts letters, e-mails and call notes into
 cases and collects who has to do what by when, each entry with the passage that says so. Nothing counts as a deadline
 until you confirm it. From there you can write a reminder that quotes their own words, log calls, subscribe to the
-deadlines in your calendar, and print the whole record. Off by default; setup, method and limits are in
+deadlines in your calendar, and print the whole record. A contract radar shows what your contracts cost and the last day
+to cancel each of them. Off by default; setup, method and limits are in
 [docs/counterpart.md](docs/counterpart.md).
 
 It imports mail from your mailbox (read-only) and takes letters you photograph or drop on the page

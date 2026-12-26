@@ -1,0 +1,20 @@
+{"documents":[
+  {"file": "01-amselgrund-parzelle.txt", "contract": true, "provider": "Kleingartenverein Amselgrund e. V.", "startsOn": "2024-03-01", "endsOn": null, "term": null, "notice": "P6M", "renewal": null, "after": "OPEN", "cancelTo": "YEAR_END", "amount": 312.4, "every": "YEAR"},
+  {"file": "02-klangbogen.eml", "contract": true, "provider": "Musikschule Klangbogen gGmbH", "startsOn": "2025-10-01", "endsOn": null, "term": null, "notice": "P6W", "renewal": null, "after": "OPEN", "cancelTo": "QUARTER_END", "amount": null, "every": null},
+  {"file": "03-pfotenwacht-bedingungen.txt", "contract": true, "provider": "Pfotenwacht Tierversicherung a. G.", "startsOn": "2024-05-12", "endsOn": null, "term": "P1Y", "notice": "P8W", "renewal": "P1Y", "after": "RENEWS", "cancelTo": null, "amount": 41.3, "every": "MONTH"},
+  {"file": "04-kieselnetz.eml", "contract": true, "provider": "Kieselnetz GmbH & Co. KG", "startsOn": "2025-11-19", "endsOn": null, "term": "P12M", "notice": "P30D", "renewal": "P12M", "after": "RENEWS", "cancelTo": null, "amount": 71.28, "every": "YEAR"},
+  {"file": "05-ernteanteil.eml", "contract": true, "provider": "Hofgemeinschaft Rübenglück eG", "startsOn": "2026-04-01", "endsOn": "2027-03-31", "term": null, "notice": null, "renewal": null, "after": "ENDS", "cancelTo": null, "amount": 84.0, "every": "MONTH"},
+  {"file": "06-lindacher-stellplatz.txt", "contract": true, "provider": "Garagenhof Lindacher KG", "startsOn": "2023-08-01", "endsOn": null, "term": null, "notice": "P3M", "renewal": null, "after": "OPEN", "cancelTo": "MONTH_END", "amount": 55.0, "every": "MONTH"},
+  {"file": "07-tanzclub-anmeldung.txt", "contract": true, "provider": "Tanzclub Silbersohle e. V.", "startsOn": "2025-02-03", "endsOn": null, "term": "P6M", "notice": "P1M", "renewal": "P3M", "after": "RENEWS", "cancelTo": null, "amount": 96.0, "every": "QUARTER"},
+  {"file": "08-radelfrei.eml", "contract": false},
+  {"file": "09-sentinara-ueberwachung.txt", "contract": true, "provider": "Sentinara Sicherheitstechnik GmbH", "startsOn": null, "endsOn": null, "term": "P36M", "notice": "P4W", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 118.5, "every": "QUARTER"},
+  {"file": "10-saunagarten.txt", "contract": false},
+  {"file": "11-gruesse-von-ilka.eml", "contract": false},
+  {"file": "12-lingua-harbour.eml", "contract": true, "provider": "Lingua Harbour Ltd", "startsOn": "2026-09-14", "endsOn": "2027-02-26", "term": null, "notice": null, "renewal": null, "after": "ENDS", "cancelTo": null, "amount": 139.0, "every": "MONTH"},
+  {"file": "13-fensterputz-erinnerung.txt", "contract": false},
+  {"file": "14-technical-illustrators.txt", "contract": true, "provider": "The Society of Technical Illustrators", "startsOn": "2025-01-01", "endsOn": null, "term": "P1Y", "notice": "P2M", "renewal": "P1Y", "after": "RENEWS", "cancelTo": null, "amount": 165.0, "every": "YEAR"},
+  {"file": "15-supplier-review.eml", "contract": false},
+  {"file": "16-clearspring-dispenser.txt", "contract": true, "provider": "Clearspring Coolers Ltd", "startsOn": "2025-03-10", "endsOn": null, "term": "P18M", "notice": "P45D", "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 57.0, "every": "QUARTER"},
+  {"file": "17-stitchery-receipt.txt", "contract": false},
+  {"file": "18-the-loft-desk.eml", "contract": true, "provider": "Tidewater Loft Coworking Ltd", "startsOn": "2026-08-03", "endsOn": null, "term": null, "notice": null, "renewal": null, "after": "OPEN", "cancelTo": null, "amount": 185.0, "every": "MONTH"}
+]}

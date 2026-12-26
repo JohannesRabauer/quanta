@@ -1,0 +1,26 @@
+CLEARSPRING COOLERS LTD                                  Rental order CS-7719
+Unit 6, Ferry Lane, Millhaven                            Taken: 24 February 2025
+
+Customer      Mara Vogt, Erlenweg 12, 74931 Lobental
+Account mail  mara@vogt.example
+
+ITEM                         QTY   CHARGE
+---------------------------  ----  ---------------------------------------
+Brook 200 water dispenser    1     EUR 57.00 per quarter, billed in advance
+Delivery and fitting         1     EUR 30.00 once
+Filter change                2/yr  included
+CO2 cylinder (sparkling)     -     EUR 14.50 each, as ordered
+
+RENTAL PERIOD
+Hire starts       10 March 2025
+Minimum hire      eighteen months
+After that        carries on with no fixed end until one of us stops it
+To stop it        45 days' notice by email or post, not before the minimum
+                  hire is over
+
+SMALL PRINT
+The dispenser remains our property. Faults are repaired within three working
+days. Accessories you buy from us carry a two-year guarantee. We will not raise
+the rental charge before 1 January 2027. Invoices are payable within 30 days.
+You may change your mind within 14 days of delivery and send the unit back
+unused.

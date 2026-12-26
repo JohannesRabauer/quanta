@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_CASE;
+import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_CONTRACT;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_DOCUMENT;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_NOTE;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_OBLIGATION;
@@ -214,6 +215,9 @@ public class CounterpartRepository {
                 .andNotExists(dsl.selectOne().from(COUNTERPART_OBLIGATION)
                         .where(COUNTERPART_OBLIGATION.SOURCE_PATH.eq(path))
                         .and(COUNTERPART_OBLIGATION.STATUS.ne(ObligationStatus.SUGGESTED)))
+                .andNotExists(dsl.selectOne().from(COUNTERPART_CONTRACT)
+                        .where(COUNTERPART_CONTRACT.SOURCE_PATH.eq(path))
+                        .and(COUNTERPART_CONTRACT.STATUS.ne(ContractStatus.SUGGESTED)))
                 .execute();
         if (removed > 0) {
             deleteIfEmpty(before.caseId());
