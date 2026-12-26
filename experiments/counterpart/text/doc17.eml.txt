@@ -1,0 +1,11 @@
+From: Mara Vogt <mara@vogt.example>
+To: VitaNova Krankenkasse <leistungen@vitanova.example>
+Date: 2026-07-14T09:12:00Z
+Subject: Kostenvoranschlag zu L-774102
+
+Guten Tag,
+
+anbei der Kostenvoranschlag der Zahnarztpraxis über 465,00 EUR.
+
+Mit freundlichen Grüßen
+Mara Vogt

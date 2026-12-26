@@ -1,6 +1,8 @@
 // Quanta UI — a single dependency-free ES module. Renders from the backend's JSON API (same origin).
 // All dynamic content is inserted as text nodes (never innerHTML), so document content cannot inject markup.
 
+import { createCounterpart } from './counterpart.js';
+
 const STATUSES = ['DONE', 'FAILED', 'CONFLICT', 'UNSUPPORTED', 'SKIPPED'];
 const STATUS_INFO = {
   DONE: { label: 'Done', icon: 'check', text: 'Text extracted and searchable.' },
@@ -23,6 +25,7 @@ const NO_FILTERS = Object.freeze({ ext: '', from: '', to: '', ftag: '' });
 
 const state = {
   view: 'search', q: '', mode: 'all', tag: '', file: '',
+  caseId: null, doc: '', duty: null, // Counterpart: open case, open document, highlighted obligation
   filters: { ...NO_FILTERS }, filtersOpen: false,
   results: null, loading: false, error: null,
   chat: { messages: [], loading: false, error: null, draft: '' },
@@ -158,7 +161,8 @@ async function api(path, options = {}) {
 
 function readUrl() {
   const p = new URLSearchParams(location.search);
-  const view = ['tags', 'pipeline', 'ask'].includes(p.get('view')) ? p.get('view') : 'search';
+  const view = ['tags', 'pipeline', 'ask', 'cases'].includes(p.get('view')) ? p.get('view') : 'search';
+  const id = (name) => (/^\d{1,15}$/.test(p.get(name) || '') ? Number(p.get(name)) : null);
   const date = (name) => (DATE_RE.test(p.get(name) || '') ? p.get(name) : '');
   return {
     view,
@@ -166,6 +170,9 @@ function readUrl() {
     mode: p.get('mode') === 'exact' ? 'exact' : 'all',
     tag: (p.get('tag') || '').trim(),
     file: p.get('file') || '',
+    caseId: id('case'),
+    doc: p.get('doc') || '',
+    duty: id('duty'),
     filters: {
       ext: (p.get('ext') || '').trim().replace(/^\./, '').toLowerCase(),
       from: date('from'),
@@ -202,6 +209,11 @@ function writeUrl(push) {
     if (f.ftag) p.set('ftag', f.ftag);
   }
   if (state.file && state.view === 'search') p.set('file', state.file);
+  if (state.view === 'cases') {
+    if (state.caseId) p.set('case', state.caseId);
+    if (state.doc) p.set('doc', state.doc);
+    if (state.duty) p.set('duty', state.duty);
+  }
   const qs = p.toString();
   const url = qs ? `?${qs}` : location.pathname;
   if (url === location.search || (!qs && !location.search)) return;
@@ -216,20 +228,22 @@ function navigate(patch, { push = true } = {}) {
 // ------------------------------------------------------------------ rendering: shell
 
 function render() {
-  for (const view of ['search', 'ask', 'tags', 'pipeline']) $(`view-${view}`).hidden = state.view !== view;
+  for (const view of ['search', 'ask', 'cases', 'tags', 'pipeline']) $(`view-${view}`).hidden = state.view !== view;
   for (const tab of document.querySelectorAll('.tab')) {
     if (tab.dataset.view === state.view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   syncSearchForm();
-  const titles = { search: state.tag ? `#${state.tag}` : state.q, ask: 'Ask', tags: 'Tags', pipeline: 'Pipeline' };
+  const titles = { search: state.tag ? `#${state.tag}` : state.q, ask: 'Ask', cases: 'Cases', tags: 'Tags', pipeline: 'Pipeline' };
   document.title = titles[state.view] ? `${titles[state.view]} · Quanta` : 'Quanta';
 
+  if (state.view !== 'cases') counterpart.hide();
   if (state.view === 'search') {
     loadResults();
   } else {
     closeSheet(false);
     if (state.view === 'ask') renderChat();
+    if (state.view === 'cases') counterpart.show();
     if (state.view === 'tags') loadTags();
     if (state.view === 'pipeline') { renderPipeline(); loadProblems(); }
   }
@@ -1230,6 +1244,8 @@ function applyTheme(theme) {
   btn.title = `Theme: ${theme} (click for ${next})`;
 }
 
+const counterpart = createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate, fileName, fileIcon, toast, state, navigate });
+
 // ------------------------------------------------------------------ wiring
 
 function init() {
@@ -1259,7 +1275,7 @@ function init() {
     tab.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
-      navigate({ view: tab.dataset.view });
+      navigate({ view: tab.dataset.view, caseId: null, doc: '', duty: null });
     });
   }
   document.querySelector('.brand').addEventListener('click', (e) => {

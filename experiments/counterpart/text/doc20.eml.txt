@@ -1,0 +1,10 @@
+From: Küchenhaus Brandt Service <service@kuechenhaus-brandt.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-08-05T09:12:00Z
+Subject: Ihr Servicetermin
+
+Hallo Frau Vogt,
+
+unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5. Die Reparatur ist im Rahmen der Garantie kostenlos.
+
+Ihr Serviceteam Küchenhaus Brandt

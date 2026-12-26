@@ -1,0 +1,10 @@
+From: Küchenhaus Brandt Service <service@kuechenhaus-brandt.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-08-20T09:12:00Z
+Subject: Ersatzteil bestellt
+
+Hallo Frau Vogt,
+
+wie beim Termin am 18.08. besprochen, muss die Ablaufpumpe getauscht werden. Das Ersatzteil trifft bis zum 04.09.2026 bei uns ein, danach melden wir uns wegen des Einbaus.
+
+Ihr Serviceteam Küchenhaus Brandt

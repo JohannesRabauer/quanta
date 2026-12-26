@@ -1,0 +1,11 @@
+From: Mara Vogt <mara@vogt.example>
+To: Tobias Renner <renner@helix-agentur.example>
+Date: 2026-10-01T09:12:00Z
+Subject: Zahlungserinnerung 2026-031
+
+Hallo Tobias,
+
+auf meinem Konto ist noch nichts eingegangen. Bitte überweist den Betrag aus Rechnung 2026-031 bis zum 08.10.2026.
+
+Viele Grüße
+Mara

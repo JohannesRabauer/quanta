@@ -1,0 +1,11 @@
+From: Tobias Renner <renner@helix-agentur.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-09-10T09:12:00Z
+Subject: Anfrage: neue Website auf Englisch
+
+Hallo Mara,
+
+ein Kunde von uns braucht seine neue Website auf Englisch, ungefähr 40 Seiten. Was würdest du dafür nehmen?
+
+Viele Grüße
+Tobias

@@ -4,15 +4,23 @@
 package dev.rabauer.quanta.backend.jooq;
 
 
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 import dev.rabauer.quanta.backend.jooq.tables.Extraction;
 import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
+import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartCaseRecord;
+import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartDocumentRecord;
+import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartObligationRecord;
 import dev.rabauer.quanta.backend.jooq.tables.records.ExtractionRecord;
 import dev.rabauer.quanta.backend.jooq.tables.records.FileMetadataRecord;
 
+import org.jooq.ForeignKey;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.QOM.ForeignKeyRule;
 
 
 /**
@@ -26,6 +34,16 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<CounterpartCaseRecord> COUNTERPART_CASE_PKEY = Internal.createUniqueKey(CounterpartCase.COUNTERPART_CASE, DSL.name("counterpart_case_pkey"), new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true);
+    public static final UniqueKey<CounterpartDocumentRecord> COUNTERPART_DOCUMENT_PKEY = Internal.createUniqueKey(CounterpartDocument.COUNTERPART_DOCUMENT, DSL.name("counterpart_document_pkey"), new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.SOURCE_PATH }, true);
+    public static final UniqueKey<CounterpartObligationRecord> COUNTERPART_OBLIGATION_PKEY = Internal.createUniqueKey(CounterpartObligation.COUNTERPART_OBLIGATION, DSL.name("counterpart_obligation_pkey"), new TableField[] { CounterpartObligation.COUNTERPART_OBLIGATION.ID }, true);
     public static final UniqueKey<ExtractionRecord> EXTRACTION_PKEY = Internal.createUniqueKey(Extraction.EXTRACTION, DSL.name("extraction_pkey"), new TableField[] { Extraction.EXTRACTION.SOURCE_PATH }, true);
     public static final UniqueKey<FileMetadataRecord> FILE_METADATA_PKEY = Internal.createUniqueKey(FileMetadata.FILE_METADATA, DSL.name("file_metadata_pkey"), new TableField[] { FileMetadata.FILE_METADATA.PATH }, true);
+
+    // -------------------------------------------------------------------------
+    // FOREIGN KEY definitions
+    // -------------------------------------------------------------------------
+
+    public static final ForeignKey<CounterpartDocumentRecord, CounterpartCaseRecord> COUNTERPART_DOCUMENT__COUNTERPART_DOCUMENT_CASE_FKEY = Internal.createForeignKey(CounterpartDocument.COUNTERPART_DOCUMENT, DSL.name("counterpart_document_case_fkey"), new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.CASE_ID }, Keys.COUNTERPART_CASE_PKEY, new TableField[] { CounterpartCase.COUNTERPART_CASE.ID }, true, ForeignKeyRule.SET_NULL, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<CounterpartObligationRecord, CounterpartDocumentRecord> COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_DOCUMENT_FKEY = Internal.createForeignKey(CounterpartObligation.COUNTERPART_OBLIGATION, DSL.name("counterpart_obligation_document_fkey"), new TableField[] { CounterpartObligation.COUNTERPART_OBLIGATION.SOURCE_PATH }, Keys.COUNTERPART_DOCUMENT_PKEY, new TableField[] { CounterpartDocument.COUNTERPART_DOCUMENT.SOURCE_PATH }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.CASCADE);
 }

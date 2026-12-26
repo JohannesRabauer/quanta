@@ -1,0 +1,269 @@
+{
+  "model": "app-v1 (local model, whole pipeline)",
+  "cases": {
+    "43": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Übersetzung Produktkatalog",
+      "references": [
+        "2026-031"
+      ],
+      "files": [
+        "doc21.eml",
+        "doc26.eml",
+        "doc27.eml",
+        "doc33.eml",
+        "doc35.eml"
+      ]
+    },
+    "45": {
+      "organisation": "Grundschule am Auwald",
+      "title": "Klassenfahrt Wernigerode",
+      "references": [],
+      "files": [
+        "doc30.eml",
+        "doc34.eml"
+      ]
+    },
+    "44": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Neue Website Englisch",
+      "references": [],
+      "files": [
+        "doc28.eml",
+        "doc29.eml",
+        "doc31.eml"
+      ]
+    },
+    "42": {
+      "organisation": "VitaNova Krankenkasse",
+      "title": "Antrag Aufbisschiene",
+      "references": [
+        "L-774102"
+      ],
+      "files": [
+        "doc15.jpg",
+        "doc17.eml",
+        "doc25.eml"
+      ]
+    },
+    "39": {
+      "organisation": "Küchenhaus Brandt GmbH",
+      "title": "Geschirrspüler Aquila S60",
+      "references": [
+        "25-8831"
+      ],
+      "files": [
+        "doc01.jpg",
+        "doc19.eml",
+        "doc20.eml",
+        "doc22.txt",
+        "doc24.eml"
+      ]
+    },
+    "40": {
+      "organisation": "Hausverwaltung Lindner",
+      "title": "Wohnung Übergabe Kaution",
+      "references": [
+        "BK-2025-0417"
+      ],
+      "files": [
+        "doc02.eml",
+        "doc03.eml",
+        "doc04.jpg",
+        "doc05.txt",
+        "doc06.eml",
+        "doc11.jpg",
+        "doc12.eml",
+        "doc13.eml",
+        "doc18.jpg"
+      ]
+    },
+    "41": {
+      "organisation": "Nordwind Air",
+      "title": "Flug NW 482 Stornierung",
+      "references": [
+        "K7QPLM"
+      ],
+      "files": [
+        "doc07.eml",
+        "doc08.eml",
+        "doc09.eml",
+        "doc14.txt"
+      ]
+    }
+  },
+  "placed": {
+    "doc10.eml": null,
+    "doc16.eml": null,
+    "doc23.eml": null,
+    "doc32.eml": null,
+    "doc21.eml": "43",
+    "doc26.eml": "43",
+    "doc27.eml": "43",
+    "doc33.eml": "43",
+    "doc35.eml": "43",
+    "doc30.eml": "45",
+    "doc34.eml": "45",
+    "doc28.eml": "44",
+    "doc29.eml": "44",
+    "doc31.eml": "44",
+    "doc15.jpg": "42",
+    "doc17.eml": "42",
+    "doc25.eml": "42",
+    "doc01.jpg": "39",
+    "doc19.eml": "39",
+    "doc20.eml": "39",
+    "doc22.txt": "39",
+    "doc24.eml": "39",
+    "doc02.eml": "40",
+    "doc03.eml": "40",
+    "doc04.jpg": "40",
+    "doc05.txt": "40",
+    "doc06.eml": "40",
+    "doc11.jpg": "40",
+    "doc12.eml": "40",
+    "doc13.eml": "40",
+    "doc18.jpg": "40",
+    "doc07.eml": "41",
+    "doc08.eml": "41",
+    "doc09.eml": "41",
+    "doc14.txt": "41"
+  },
+  "obligations": [
+    {
+      "file": "doc03.eml",
+      "who": "them",
+      "due": "2026-03-31",
+      "quote": "Wir überweisen Ihnen die Kaution in voller Höhe von 1.950,00 EUR bis zum 31. März 2026",
+      "action": "Kaution überweisen"
+    },
+    {
+      "file": "doc05.txt",
+      "who": "them",
+      "due": "2026-04-17",
+      "quote": "Sie klärt das mit Herrn Lindner und ruft mich bis Freitag, 17.04., zurück",
+      "action": "Herrn Lindner klären"
+    },
+    {
+      "file": "doc06.eml",
+      "who": "them",
+      "due": "2026-05-19",
+      "quote": "Ich fordere Sie auf, die vollständige Kaution von 1.950,00 EUR bis zum 19.05.2026 zu überweisen",
+      "action": "Kaution überweisen"
+    },
+    {
+      "file": "doc08.eml",
+      "who": "them",
+      "due": "2026-06-07",
+      "quote": "I expect your reply by 7 June 2026",
+      "action": "reply by 7 June 2026"
+    },
+    {
+      "file": "doc09.eml",
+      "who": "them",
+      "due": "2026-06-17",
+      "quote": "We will refund your tickets, 318.40 EUR in total, to your original payment method by 17 June 2026",
+      "action": "refund tickets"
+    },
+    {
+      "file": "doc11.jpg",
+      "who": "me",
+      "due": "2026-07-10",
+      "quote": "Bitte überweisen Sie den Betrag bis zum 10.07.2026",
+      "action": "überweisen den Betrag"
+    },
+    {
+      "file": "doc13.eml",
+      "who": "them",
+      "due": "2026-07-15",
+      "quote": "die gewünschten Belege senden wir Ihnen bis zum 15.07.2026 zu",
+      "action": "send the documents"
+    },
+    {
+      "file": "doc15.jpg",
+      "who": "me",
+      "due": "2026-07-31",
+      "quote": "Bitte reichen Sie ihn bis zum 31.07.2026 ein. Sonst müssen wir den Antrag\nablehnen",
+      "action": "reichen Sie ihn ein"
+    },
+    {
+      "file": "doc18.jpg",
+      "who": "me",
+      "due": "2026-07-31",
+      "quote": "Bitte zahlen Sie den offenen Betrag zuzüglich 5,00 EUR Mahngebühr, insgesamt\n417,80 EUR, bis zum 31.07.2026",
+      "action": "zahlen den offenen Betrag"
+    },
+    {
+      "file": "doc20.eml",
+      "who": "them",
+      "due": "2026-08-11",
+      "quote": "unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5",
+      "action": "Techniker kommt"
+    },
+    {
+      "file": "doc22.txt",
+      "who": "them",
+      "due": "2026-08-18",
+      "quote": "Neuer Termin: Dienstag, 18.08.2026, vormittags",
+      "action": "Termin vereinbaren"
+    },
+    {
+      "file": "doc21.eml",
+      "who": "me",
+      "due": "2026-08-28",
+      "quote": "Bitte liefere bis zum 28.08.2026",
+      "action": "Lieferung des Katalogs"
+    },
+    {
+      "file": "doc24.eml",
+      "who": "me",
+      "due": "2026-09-04",
+      "quote": "Das Ersatzteil trifft bis zum 04.09.2026 bei uns ein, danach melden wir uns wegen des Einbaus",
+      "action": "Ersatzteil einbauen"
+    },
+    {
+      "file": "doc25.eml",
+      "who": "them",
+      "due": "2026-09-11",
+      "quote": "Den Betrag überweisen wir Ihnen bis zum 11.09.2026",
+      "action": "überweisen Betrag"
+    },
+    {
+      "file": "doc26.eml",
+      "who": "them",
+      "due": "2026-09-15",
+      "quote": "zahlbar bis zum 15.09.2026",
+      "action": "zahlbar bis"
+    },
+    {
+      "file": "doc29.eml",
+      "who": "me",
+      "due": "2026-09-18",
+      "quote": "Ich schicke dir bis zum 18.09.2026 ein Angebot",
+      "action": "send Angebot"
+    },
+    {
+      "file": "doc31.eml",
+      "who": "me",
+      "due": "2026-09-28",
+      "quote": "bitte schick es uns bis zum 28.09.2026",
+      "action": "send the offer"
+    },
+    {
+      "file": "doc30.eml",
+      "who": "me",
+      "due": "2026-10-02",
+      "quote": "Bitte überweisen Sie den Beitrag von 145 EUR bis zum 02.10.2026 auf das Klassenkonto",
+      "action": "überweisen Beitrag"
+    },
+    {
+      "file": "doc33.eml",
+      "who": "them",
+      "due": "2026-10-08",
+      "quote": "Bitte überweist den Betrag aus Rechnung 2026-031 bis zum 08.10.2026",
+      "action": "überweist den Betrag"
+    }
+  ],
+  "contradictions": [],
+  "rejected_quotes": []
+}

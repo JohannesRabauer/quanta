@@ -41,6 +41,10 @@ services:
       - QUANTA_SCAN_EVERY=${QUANTA_SCAN_EVERY:-600s}
       # Passwords for protected PDFs, comma separated (set in .env, never committed)
       - QUANTA_EXTRACTION_PDF_PASSWORDS=${QUANTA_PDF_PASSWORDS:-}
+      # Counterpart (Cases tab): off by default; needs your name and mail addresses, see docs/counterpart.md
+      - QUANTA_COUNTERPART_ENABLED=${QUANTA_COUNTERPART_ENABLED:-false}
+      - QUANTA_COUNTERPART_ME=${QUANTA_COUNTERPART_ME:-}
+      - QUANTA_COUNTERPART_FOLDER=${QUANTA_COUNTERPART_FOLDER:-}
     ports:
       - "${QUANTA_BIND_ADDRESS:-127.0.0.1}:${QUANTA_HTTP_PORT:-8080}:8080"
     healthcheck:

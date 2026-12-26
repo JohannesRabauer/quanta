@@ -1,0 +1,366 @@
+{
+  "documents": [
+    {
+      "file": "doc01.jpg",
+      "key": "D1",
+      "case": "dishwasher",
+      "date": "2025-11-08"
+    },
+    {
+      "file": "doc02.eml",
+      "key": "A1",
+      "case": "deposit",
+      "date": "2026-01-31"
+    },
+    {
+      "file": "doc03.eml",
+      "key": "A2",
+      "case": "deposit",
+      "date": "2026-03-03"
+    },
+    {
+      "file": "doc04.jpg",
+      "key": "A3",
+      "case": "deposit",
+      "date": "2026-04-09"
+    },
+    {
+      "file": "doc05.txt",
+      "key": "A4",
+      "case": "deposit",
+      "date": "2026-04-14"
+    },
+    {
+      "file": "doc06.eml",
+      "key": "A5",
+      "case": "deposit",
+      "date": "2026-05-05"
+    },
+    {
+      "file": "doc07.eml",
+      "key": "C1",
+      "case": "flight",
+      "date": "2026-05-22"
+    },
+    {
+      "file": "doc08.eml",
+      "key": "C2",
+      "case": "flight",
+      "date": "2026-05-24"
+    },
+    {
+      "file": "doc09.eml",
+      "key": "C3",
+      "case": "flight",
+      "date": "2026-06-03"
+    },
+    {
+      "file": "doc10.eml",
+      "key": "N1",
+      "case": null,
+      "date": "2026-06-10"
+    },
+    {
+      "file": "doc11.jpg",
+      "key": "B1",
+      "case": "service_charges",
+      "date": "2026-06-12"
+    },
+    {
+      "file": "doc12.eml",
+      "key": "B2",
+      "case": "service_charges",
+      "date": "2026-06-20"
+    },
+    {
+      "file": "doc13.eml",
+      "key": "B3",
+      "case": "service_charges",
+      "date": "2026-06-29"
+    },
+    {
+      "file": "doc14.txt",
+      "key": "C4",
+      "case": "flight",
+      "date": "2026-06-30"
+    },
+    {
+      "file": "doc15.jpg",
+      "key": "G1",
+      "case": "insurer",
+      "date": "2026-07-02"
+    },
+    {
+      "file": "doc16.eml",
+      "key": "N3",
+      "case": null,
+      "date": "2026-07-08"
+    },
+    {
+      "file": "doc17.eml",
+      "key": "G2",
+      "case": "insurer",
+      "date": "2026-07-14"
+    },
+    {
+      "file": "doc18.jpg",
+      "key": "B4",
+      "case": "service_charges",
+      "date": "2026-07-21"
+    },
+    {
+      "file": "doc19.eml",
+      "key": "D2",
+      "case": "dishwasher",
+      "date": "2026-08-03"
+    },
+    {
+      "file": "doc20.eml",
+      "key": "D3",
+      "case": "dishwasher",
+      "date": "2026-08-05"
+    },
+    {
+      "file": "doc21.eml",
+      "key": "E1",
+      "case": "invoice",
+      "date": "2026-08-10"
+    },
+    {
+      "file": "doc22.txt",
+      "key": "D4",
+      "case": "dishwasher",
+      "date": "2026-08-11"
+    },
+    {
+      "file": "doc23.eml",
+      "key": "N2",
+      "case": null,
+      "date": "2026-08-14"
+    },
+    {
+      "file": "doc24.eml",
+      "key": "D5",
+      "case": "dishwasher",
+      "date": "2026-08-20"
+    },
+    {
+      "file": "doc25.eml",
+      "key": "G3",
+      "case": "insurer",
+      "date": "2026-08-28"
+    },
+    {
+      "file": "doc26.eml",
+      "key": "E2",
+      "case": "invoice",
+      "date": "2026-09-01"
+    },
+    {
+      "file": "doc27.eml",
+      "key": "E3",
+      "case": "invoice",
+      "date": "2026-09-02"
+    },
+    {
+      "file": "doc28.eml",
+      "key": "F1",
+      "case": "website_quote",
+      "date": "2026-09-10"
+    },
+    {
+      "file": "doc29.eml",
+      "key": "F2",
+      "case": "website_quote",
+      "date": "2026-09-11"
+    },
+    {
+      "file": "doc30.eml",
+      "key": "H1",
+      "case": "school_trip",
+      "date": "2026-09-17"
+    },
+    {
+      "file": "doc31.eml",
+      "key": "F3",
+      "case": "website_quote",
+      "date": "2026-09-24"
+    },
+    {
+      "file": "doc32.eml",
+      "key": "N4",
+      "case": null,
+      "date": "2026-09-29"
+    },
+    {
+      "file": "doc33.eml",
+      "key": "E4",
+      "case": "invoice",
+      "date": "2026-10-01"
+    },
+    {
+      "file": "doc34.eml",
+      "key": "H2",
+      "case": "school_trip",
+      "date": "2026-10-05"
+    },
+    {
+      "file": "doc35.eml",
+      "key": "E5",
+      "case": "invoice",
+      "date": "2026-10-06"
+    }
+  ],
+  "obligations": [
+    {
+      "file": "doc03.eml",
+      "who": "them",
+      "due": "2026-03-31",
+      "what": "repay the deposit"
+    },
+    {
+      "file": "doc05.txt",
+      "who": "them",
+      "due": "2026-04-17",
+      "what": "call back"
+    },
+    {
+      "file": "doc06.eml",
+      "who": "them",
+      "due": "2026-05-19",
+      "what": "repay the deposit"
+    },
+    {
+      "file": "doc11.jpg",
+      "who": "me",
+      "due": "2026-07-10",
+      "what": "pay 412.80"
+    },
+    {
+      "file": "doc13.eml",
+      "who": "them",
+      "due": "2026-07-15",
+      "what": "send the receipts"
+    },
+    {
+      "file": "doc18.jpg",
+      "who": "me",
+      "due": "2026-07-31",
+      "what": "pay 417.80"
+    },
+    {
+      "file": "doc08.eml",
+      "who": "them",
+      "due": "2026-06-07",
+      "what": "reply, refund and compensate"
+    },
+    {
+      "file": "doc09.eml",
+      "who": "them",
+      "due": "2026-06-17",
+      "what": "refund 318.40"
+    },
+    {
+      "file": "doc20.eml",
+      "who": "them",
+      "due": "2026-08-11",
+      "what": "technician visit"
+    },
+    {
+      "file": "doc22.txt",
+      "who": "them",
+      "due": "2026-08-18",
+      "what": "technician visit"
+    },
+    {
+      "file": "doc24.eml",
+      "who": "them",
+      "due": "2026-09-04",
+      "what": "spare part arrives"
+    },
+    {
+      "file": "doc21.eml",
+      "who": "me",
+      "due": "2026-08-28",
+      "what": "deliver the translation"
+    },
+    {
+      "file": "doc26.eml",
+      "who": "them",
+      "due": "2026-09-15",
+      "what": "pay invoice 2026-031"
+    },
+    {
+      "file": "doc27.eml",
+      "who": "them",
+      "due": "2026-09-15",
+      "what": "pay invoice 2026-031"
+    },
+    {
+      "file": "doc33.eml",
+      "who": "them",
+      "due": "2026-10-08",
+      "what": "pay invoice 2026-031"
+    },
+    {
+      "file": "doc29.eml",
+      "who": "me",
+      "due": "2026-09-18",
+      "what": "send the quote"
+    },
+    {
+      "file": "doc31.eml",
+      "who": "me",
+      "due": "2026-09-28",
+      "what": "send the quote"
+    },
+    {
+      "file": "doc15.jpg",
+      "who": "me",
+      "due": "2026-07-31",
+      "what": "send the cost estimate"
+    },
+    {
+      "file": "doc25.eml",
+      "who": "them",
+      "due": "2026-09-11",
+      "what": "pay 380"
+    },
+    {
+      "file": "doc30.eml",
+      "who": "me",
+      "due": "2026-10-02",
+      "what": "pay 145"
+    }
+  ],
+  "contradictions": [
+    {
+      "files": [
+        "doc03.eml",
+        "doc04.jpg"
+      ],
+      "what": "no defects at handover / considerable damage at handover"
+    },
+    {
+      "files": [
+        "doc13.eml",
+        "doc18.jpg"
+      ],
+      "what": "payment deadline suspended / no extension was granted"
+    },
+    {
+      "files": [
+        "doc07.eml",
+        "doc09.eml"
+      ],
+      "what": "technical fault / severe weather"
+    },
+    {
+      "files": [
+        "doc27.eml",
+        "doc35.eml"
+      ],
+      "what": "invoice has arrived / invoice never arrived"
+    }
+  ]
+}

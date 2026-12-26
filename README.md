@@ -291,6 +291,7 @@ from (same origin), so no CORS configuration is needed.
 | `QUANTA_BIND_ADDRESS` | Docker Compose | Host address the ports are published on (default `127.0.0.1`) |
 | `QUANTA_DB_PASSWORD` | Docker Compose | Postgres password (default `not-secure`; only relevant for a fresh `db/data`) |
 | `QUANTA_EMBEDDING_MODEL`, `QUANTA_CHAT_MODEL`, `QUANTA_VISION_MODEL` | Docker Compose (Ollama) | Ollama models that get pulled and used (defaults `qwen3-embedding:0.6b`, `qwen3-vl:4b-instruct` for chat and vision). Keep the embedding model's dimension in sync with `quarkus.langchain4j.pgvector.dimension` |
+| `QUANTA_COUNTERPART_ENABLED`, `QUANTA_COUNTERPART_ME`, `QUANTA_COUNTERPART_FOLDER` | Backend, Docker Compose | Cases tab: switch it on, your names and mail addresses, optional subfolder. See [docs/counterpart.md](docs/counterpart.md) |
 | `QUANTA_LOG_LLM_TRAFFIC` | Docker Compose | `true` logs every LLM request/response (default `false`; vision requests contain base64 page images). Outside Docker set `quarkus.langchain4j.log-requests` / `log-responses` |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
@@ -338,6 +339,12 @@ indexed files and returns `{"answer", "sources": [{"name", "path"}]}`; earlier m
 follow-up questions work. In the web UI this is the **Ask** tab: answers show the files they are based on,
 and each source opens the file's details. The conversation lives only in the open browser tab. With the
 Ollama setup the question and the file summaries never leave the machine.
+
+## 💼 Cases (Counterpart)
+
+The **Cases** tab sorts letters, e-mails and call notes into cases and collects who has to do what by when: overdue,
+waiting on them, they're waiting on you. Every entry links to the passage it comes from, and nothing counts as a
+deadline until you confirm it. Off by default; setup and limits are in [docs/counterpart.md](docs/counterpart.md).
 
 ## 🚨 Troubleshooting
 

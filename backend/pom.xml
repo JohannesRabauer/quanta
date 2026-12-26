@@ -272,6 +272,18 @@
                                         <includeTypes>.*</includeTypes>
                                     </forcedType>
                                     <forcedType>
+                                        <userType>dev.rabauer.quanta.backend.counterpart.Side</userType>
+                                        <enumConverter>true</enumConverter>
+                                        <includeExpression>.*\.counterpart_obligation\.side</includeExpression>
+                                        <includeTypes>.*</includeTypes>
+                                    </forcedType>
+                                    <forcedType>
+                                        <userType>dev.rabauer.quanta.backend.counterpart.ObligationStatus</userType>
+                                        <enumConverter>true</enumConverter>
+                                        <includeExpression>.*\.counterpart_obligation\.status</includeExpression>
+                                        <includeTypes>.*</includeTypes>
+                                    </forcedType>
+                                    <forcedType>
                                         <name>INSTANT</name>
                                         <includeTypes>(?i:timestamp(\(\d+\))? with time zone|timestamptz)</includeTypes>
                                     </forcedType>

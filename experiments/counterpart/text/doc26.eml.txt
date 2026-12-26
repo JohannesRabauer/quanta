@@ -1,0 +1,11 @@
+From: Mara Vogt <mara@vogt.example>
+To: Tobias Renner <renner@helix-agentur.example>
+Date: 2026-09-01T09:12:00Z
+Subject: Rechnung 2026-031, Produktkatalog
+
+Hallo Tobias,
+
+der Katalog ist seit Freitag bei euch. Anbei meine Rechnung 2026-031 über 1.480,00 EUR netto, zahlbar bis zum 15.09.2026.
+
+Viele Grüße
+Mara

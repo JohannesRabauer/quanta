@@ -1,0 +1,314 @@
+{
+  "placed": {
+    "doc01.jpg": "C1",
+    "doc02.eml": "C2",
+    "doc03.eml": "C2",
+    "doc04.jpg": "C2",
+    "doc05.txt": "C2",
+    "doc06.eml": "C2",
+    "doc07.eml": "C3",
+    "doc08.eml": "C3",
+    "doc09.eml": "C3",
+    "doc10.eml": null,
+    "doc11.jpg": "C4",
+    "doc12.eml": "C4",
+    "doc13.eml": "C4",
+    "doc14.txt": "C3",
+    "doc15.jpg": "C5",
+    "doc16.eml": null,
+    "doc17.eml": "C5",
+    "doc18.jpg": "C4",
+    "doc19.eml": "C1",
+    "doc20.eml": "C1",
+    "doc21.eml": "C6",
+    "doc22.txt": "C1",
+    "doc23.eml": null,
+    "doc24.eml": "C1",
+    "doc25.eml": "C5",
+    "doc26.eml": "C6",
+    "doc27.eml": "C6",
+    "doc28.eml": "C7",
+    "doc29.eml": "C7",
+    "doc30.eml": "C8",
+    "doc31.eml": "C7",
+    "doc32.eml": null,
+    "doc33.eml": "C6",
+    "doc34.eml": "C8",
+    "doc35.eml": "C6"
+  },
+  "cases": {
+    "C1": {
+      "organisation": "Küchenhaus Brandt GmbH",
+      "title": "Geschirrspüler Aquila S60: Kauf und Garantiereparatur",
+      "references": [
+        "25-8831",
+        "AQ6-220914"
+      ],
+      "files": [
+        "doc01.jpg",
+        "doc19.eml",
+        "doc20.eml",
+        "doc22.txt",
+        "doc24.eml"
+      ]
+    },
+    "C2": {
+      "organisation": "Hausverwaltung Lindner",
+      "title": "Rückzahlung Mietkaution Gartenstraße 12",
+      "references": [],
+      "files": [
+        "doc02.eml",
+        "doc03.eml",
+        "doc04.jpg",
+        "doc05.txt",
+        "doc06.eml"
+      ]
+    },
+    "C3": {
+      "organisation": "Nordwind Air",
+      "title": "Cancelled flight NW 482: refund and compensation",
+      "references": [
+        "K7QPLM",
+        "NW 482"
+      ],
+      "files": [
+        "doc07.eml",
+        "doc08.eml",
+        "doc09.eml",
+        "doc14.txt"
+      ]
+    },
+    "C4": {
+      "organisation": "Hausverwaltung Lindner",
+      "title": "Betriebskostenabrechnung 2025, Nachzahlung",
+      "references": [
+        "BK-2025-0417"
+      ],
+      "files": [
+        "doc11.jpg",
+        "doc12.eml",
+        "doc13.eml",
+        "doc18.jpg"
+      ]
+    },
+    "C5": {
+      "organisation": "VitaNova Krankenkasse",
+      "title": "Antrag auf Aufbissschiene",
+      "references": [
+        "L-774102"
+      ],
+      "files": [
+        "doc15.jpg",
+        "doc17.eml",
+        "doc25.eml"
+      ]
+    },
+    "C6": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Übersetzung Produktkatalog, Rechnung 2026-031",
+      "references": [
+        "2026-031"
+      ],
+      "files": [
+        "doc21.eml",
+        "doc26.eml",
+        "doc27.eml",
+        "doc33.eml",
+        "doc35.eml"
+      ]
+    },
+    "C7": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Angebot Website auf Englisch",
+      "references": [],
+      "files": [
+        "doc28.eml",
+        "doc29.eml",
+        "doc31.eml"
+      ]
+    },
+    "C8": {
+      "organisation": "Grundschule am Auwald",
+      "title": "Klassenfahrt der 3b nach Wernigerode",
+      "references": [],
+      "files": [
+        "doc30.eml",
+        "doc34.eml"
+      ]
+    }
+  },
+  "obligations": [
+    {
+      "file": "doc03.eml",
+      "quote": "Wir überweisen Ihnen die Kaution in voller Höhe von 1.950,00 EUR bis zum 31. März 2026.",
+      "action": "Kaution von 1.950,00 EUR überweisen",
+      "who": "them",
+      "due": "2026-03-31"
+    },
+    {
+      "file": "doc05.txt",
+      "quote": "Sie klärt das mit Herrn Lindner und ruft mich bis Freitag, 17.04., zurück.",
+      "action": "Parkettschaden klären und zurückrufen",
+      "who": "them",
+      "due": "2026-04-17"
+    },
+    {
+      "file": "doc06.eml",
+      "quote": "Ich fordere Sie auf, die vollständige Kaution von 1.950,00 EUR bis zum 19.05.2026 zu überweisen.",
+      "action": "Vollständige Kaution überweisen",
+      "who": "them",
+      "due": "2026-05-19"
+    },
+    {
+      "file": "doc08.eml",
+      "quote": "I expect your reply by 7 June 2026.",
+      "action": "Reply to refund and compensation claim",
+      "who": "them",
+      "due": "2026-06-07"
+    },
+    {
+      "file": "doc09.eml",
+      "quote": "We will refund your tickets, 318.40 EUR in total, to your original payment method by 17 June 2026.",
+      "action": "Refund tickets, 318.40 EUR",
+      "who": "them",
+      "due": "2026-06-17"
+    },
+    {
+      "file": "doc11.jpg",
+      "quote": "Bitte überweisen Sie den Betrag bis zum 10.07.2026.",
+      "action": "Nachzahlung von 412,80 EUR überweisen",
+      "who": "me",
+      "due": "2026-07-10"
+    },
+    {
+      "file": "doc13.eml",
+      "quote": "die gewünschten Belege senden wir Ihnen bis zum 15.07.2026 zu.",
+      "action": "Belege zur Heizkostenabrechnung zusenden",
+      "who": "them",
+      "due": "2026-07-15"
+    },
+    {
+      "file": "doc15.jpg",
+      "quote": "Bitte reichen Sie ihn bis zum 31.07.2026 ein.",
+      "action": "Kostenvoranschlag der Zahnarztpraxis einreichen",
+      "who": "me",
+      "due": "2026-07-31"
+    },
+    {
+      "file": "doc18.jpg",
+      "quote": "Bitte zahlen Sie den offenen Betrag zuzüglich 5,00 EUR Mahngebühr, insgesamt\n417,80 EUR, bis zum 31.07.2026.",
+      "action": "417,80 EUR (Nachzahlung und Mahngebühr) zahlen",
+      "who": "me",
+      "due": "2026-07-31"
+    },
+    {
+      "file": "doc20.eml",
+      "quote": "unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5.",
+      "action": "Techniker kommt zur Reparatur",
+      "who": "them",
+      "due": "2026-08-11"
+    },
+    {
+      "file": "doc21.eml",
+      "quote": "Bitte liefere bis zum 28.08.2026.",
+      "action": "Übersetzung des Produktkatalogs liefern",
+      "who": "me",
+      "due": "2026-08-28"
+    },
+    {
+      "file": "doc22.txt",
+      "quote": "Neuer Termin: Dienstag, 18.08.2026, vormittags.",
+      "action": "Techniker kommt zum neuen Termin",
+      "who": "them",
+      "due": "2026-08-18"
+    },
+    {
+      "file": "doc24.eml",
+      "quote": "Das Ersatzteil trifft bis zum 04.09.2026 bei uns ein, danach melden wir uns wegen des Einbaus.",
+      "action": "Ersatzteil beschaffen, danach wegen Einbau melden",
+      "who": "them",
+      "due": "2026-09-04"
+    },
+    {
+      "file": "doc25.eml",
+      "quote": "Den Betrag überweisen wir Ihnen bis zum 11.09.2026.",
+      "action": "380,00 EUR für die Aufbissschiene überweisen",
+      "who": "them",
+      "due": "2026-09-11"
+    },
+    {
+      "file": "doc26.eml",
+      "quote": "Anbei meine Rechnung 2026-031 über 1.480,00 EUR netto, zahlbar bis zum 15.09.2026.",
+      "action": "Rechnung 2026-031 bezahlen",
+      "who": "them",
+      "due": "2026-09-15"
+    },
+    {
+      "file": "doc27.eml",
+      "quote": "Das Geld ist bis zum 15.09. auf deinem Konto.",
+      "action": "Rechnung 2026-031 bezahlen",
+      "who": "them",
+      "due": "2026-09-15"
+    },
+    {
+      "file": "doc29.eml",
+      "quote": "Ich schicke dir bis zum 18.09.2026 ein Angebot.",
+      "action": "Angebot für die Website-Übersetzung schicken",
+      "who": "me",
+      "due": "2026-09-18"
+    },
+    {
+      "file": "doc30.eml",
+      "quote": "Bitte überweisen Sie den Beitrag von 145 EUR bis zum 02.10.2026 auf das Klassenkonto.",
+      "action": "Beitrag von 145 EUR für die Klassenfahrt überweisen",
+      "who": "me",
+      "due": "2026-10-02"
+    },
+    {
+      "file": "doc31.eml",
+      "quote": "bitte schick es uns bis zum 28.09.2026.",
+      "action": "Angebot für die 40 Seiten schicken",
+      "who": "me",
+      "due": "2026-09-28"
+    },
+    {
+      "file": "doc33.eml",
+      "quote": "Bitte überweist den Betrag aus Rechnung 2026-031 bis zum 08.10.2026.",
+      "action": "Betrag aus Rechnung 2026-031 überweisen",
+      "who": "them",
+      "due": "2026-10-08"
+    }
+  ],
+  "contradictions": [
+    {
+      "file_a": "doc03.eml",
+      "quote_a": "Bei der Übergabe wurden keine Mängel festgestellt.",
+      "file_b": "doc04.jpg",
+      "quote_b": "bei der Wohnungsübergabe am 30.01.2026 wurden erhebliche Schäden am Parkett\nim Wohnzimmer festgestellt.",
+      "explanation": "Erst keine Mängel bei der Übergabe, dann erhebliche Parkettschäden bei derselben Übergabe."
+    },
+    {
+      "file_a": "doc07.eml",
+      "quote_a": "has been cancelled due to a technical fault with the aircraft.",
+      "file_b": "doc09.eml",
+      "quote_b": "Flight NW 482 was cancelled because of severe weather conditions in Oslo",
+      "explanation": "Two different causes for the same cancellation: technical fault versus weather."
+    },
+    {
+      "file_a": "doc13.eml",
+      "quote_a": "Die Zahlungsfrist setzen wir bis zum Erhalt der Belege aus.",
+      "file_b": "doc18.jpg",
+      "quote_b": "Eine Verlängerung\nder Zahlungsfrist wurde Ihnen nicht gewährt.",
+      "explanation": "Die Frist wurde schriftlich ausgesetzt, die Mahnung bestreitet jede Verlängerung."
+    },
+    {
+      "file_a": "doc27.eml",
+      "quote_a": "die Rechnung ist angekommen und liegt schon in der Buchhaltung.",
+      "file_b": "doc35.eml",
+      "quote_b": "eine Rechnung mit der Nummer 2026-031 ist bei uns nie eingegangen.",
+      "explanation": "Erst Eingang der Rechnung bestätigt, dann behauptet, sie sei nie eingegangen."
+    }
+  ],
+  "rejected_quotes": [],
+  "model": "claude-subagent"
+}

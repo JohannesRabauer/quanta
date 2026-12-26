@@ -4,6 +4,9 @@
 package dev.rabauer.quanta.backend.jooq;
 
 
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 import dev.rabauer.quanta.backend.jooq.tables.Extraction;
 import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
 
@@ -13,6 +16,21 @@ import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>public.counterpart_case</code>.
+     */
+    public static final CounterpartCase COUNTERPART_CASE = CounterpartCase.COUNTERPART_CASE;
+
+    /**
+     * The table <code>public.counterpart_document</code>.
+     */
+    public static final CounterpartDocument COUNTERPART_DOCUMENT = CounterpartDocument.COUNTERPART_DOCUMENT;
+
+    /**
+     * The table <code>public.counterpart_obligation</code>.
+     */
+    public static final CounterpartObligation COUNTERPART_OBLIGATION = CounterpartObligation.COUNTERPART_OBLIGATION;
 
     /**
      * The table <code>public.extraction</code>.

@@ -1,0 +1,443 @@
+{
+  "model": "qwen3-vl:4b-instruct",
+  "seconds": 169,
+  "cases": {
+    "C1": {
+      "organisation": "Küchenhaus Brandt GmbH",
+      "title": "Rechnung Nr. 25-8831 – Geschirrspüler Aquila S60",
+      "references": [
+        "Rechnung Nr. 25-8831",
+        "Seriennummer AQ6-220914",
+        "Preis inklusive Lieferung: 649,00 EUR",
+        "Garantie: 24 Monate ab Kaufdatum"
+      ],
+      "files": [
+        "doc01.jpg",
+        "doc19.eml",
+        "doc20.eml",
+        "doc22.txt",
+        "doc24.eml"
+      ],
+      "last": "existing"
+    },
+    "C2": {
+      "organisation": "Hausverwaltung Lindner",
+      "title": "Übergabe Gartenstraße 12 und Kaution",
+      "references": [
+        "Übergabe Gartenstraße 12, 2. OG links",
+        "Schlüssel zurückgegeben",
+        "Mietkaution: 1.950,00 EUR",
+        "Übergabe Gartenstraße 12, 2. OG links, Schlüssel zurückgegeben, Mietkaution: 1.950,00 EUR",
+        "Übergabe Gartenstraße 12, 2. OG links, Schlüssel zurückgegeben"
+      ],
+      "files": [
+        "doc02.eml",
+        "doc03.eml",
+        "doc04.jpg",
+        "doc05.txt",
+        "doc06.eml",
+        "doc11.jpg",
+        "doc12.eml",
+        "doc13.eml",
+        "doc18.jpg"
+      ],
+      "last": "existing"
+    },
+    "C3": {
+      "organisation": "Nordwind Air",
+      "title": "Flug NW 482 – Stornierung und Rückerstattung",
+      "references": [
+        "Booking reference: K7QPLM",
+        "Passengers: Mara Vogt, Jonas Vogt",
+        "Flight: NW 482, Leipzig → Oslo, 22.05.2026"
+      ],
+      "files": [
+        "doc07.eml",
+        "doc08.eml",
+        "doc09.eml",
+        "doc14.txt"
+      ],
+      "last": "existing"
+    },
+    "C4": {
+      "organisation": "VitaNova Krankenkasse",
+      "title": "Antrag auf eine Aufbisschiene, Vorgang L-774102",
+      "references": [
+        "Antrag vom 25.06.2026",
+        "Kostenvoranschlag Ihrer Zahnarztpraxis",
+        "Frist: 31.07.2026"
+      ],
+      "files": [
+        "doc15.jpg",
+        "doc17.eml",
+        "doc25.eml"
+      ],
+      "last": "existing"
+    },
+    "C5": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Auftrag Übersetzung Produktkatalog",
+      "references": [
+        "Übersetzung des Produktkatalogs DE-EN für 1.480 EUR netto",
+        "Lieferschluss: 28.08.2026",
+        "Rechnung 2026-031",
+        "1.480,00 EUR netto",
+        "zahlbar bis zum 15.09.2026"
+      ],
+      "files": [
+        "doc21.eml",
+        "doc26.eml",
+        "doc27.eml",
+        "doc33.eml",
+        "doc35.eml"
+      ],
+      "last": "existing"
+    },
+    "C6": {
+      "organisation": "Helix Agentur GmbH",
+      "title": "Anfrage: neue Website auf Englisch",
+      "references": [
+        "Anfrage: neue Website auf Englisch",
+        "ungefähr 40 Seiten",
+        "Anfrage: neue Website auf Englisch, ungefähr 40 Seiten"
+      ],
+      "files": [
+        "doc28.eml",
+        "doc29.eml",
+        "doc31.eml"
+      ],
+      "last": "existing"
+    },
+    "C7": {
+      "organisation": "Grundschule am Auwald",
+      "title": "Klassenfahrt der 3b nach Wernigerode",
+      "references": [
+        "Klassenfahrt der 3b nach Wernigerode",
+        "Beitrag: 145 EUR",
+        "Überweisung bis 02.10.2026"
+      ],
+      "files": [
+        "doc30.eml",
+        "doc34.eml"
+      ],
+      "last": "existing"
+    }
+  },
+  "placed": {
+    "doc01.jpg": "C1",
+    "doc02.eml": "C2",
+    "doc03.eml": "C2",
+    "doc04.jpg": "C2",
+    "doc05.txt": "C2",
+    "doc06.eml": "C2",
+    "doc07.eml": "C3",
+    "doc08.eml": "C3",
+    "doc09.eml": "C3",
+    "doc10.eml": null,
+    "doc11.jpg": "C2",
+    "doc12.eml": "C2",
+    "doc13.eml": "C2",
+    "doc14.txt": "C3",
+    "doc15.jpg": "C4",
+    "doc16.eml": null,
+    "doc17.eml": "C4",
+    "doc18.jpg": "C2",
+    "doc19.eml": "C1",
+    "doc20.eml": "C1",
+    "doc21.eml": "C5",
+    "doc22.txt": "C1",
+    "doc23.eml": null,
+    "doc24.eml": "C1",
+    "doc25.eml": "C4",
+    "doc26.eml": "C5",
+    "doc27.eml": "C5",
+    "doc28.eml": "C6",
+    "doc29.eml": "C6",
+    "doc30.eml": "C7",
+    "doc31.eml": "C6",
+    "doc32.eml": null,
+    "doc33.eml": "C5",
+    "doc34.eml": "C7",
+    "doc35.eml": "C5"
+  },
+  "obligations": [
+    {
+      "file": "doc02.eml",
+      "quote": "Bitte überweisen Sie die Mietkaution von 1.950,00 EUR auf mein Ihnen bekanntes Konto.",
+      "action": "überweisen",
+      "who": "them",
+      "due": "2026-01-31"
+    },
+    {
+      "file": "doc03.eml",
+      "quote": "Wir überweisen Ihnen die Kaution in voller Höhe von 1.950,00 EUR bis zum 31. März 2026.",
+      "action": "überweisen",
+      "who": "them",
+      "due": "2026-03-31"
+    },
+    {
+      "file": "doc04.jpg",
+      "quote": "Für die Instandsetzung behalten wir 640,00 EUR von Ihrer Kautiion ein.",
+      "action": "them",
+      "who": "them",
+      "due": "2026-04-09"
+    },
+    {
+      "file": "doc05.txt",
+      "quote": "Sie klärt das mit Herrn Lindner und ruft mich bis Freitag, 17.04., zurück.",
+      "action": "klärt das mit Herrn Lindner und ruft mich bis Freitag, 17.04., zurück.",
+      "who": "them",
+      "due": "2026-04-17"
+    },
+    {
+      "file": "doc06.eml",
+      "quote": "Ich fordere Sie auf, die vollständige Kaution von 1.950,00 EUR bis zum 19.05.2026 zu überweisen.",
+      "action": "überweisen",
+      "who": "them",
+      "due": "2026-05-19"
+    },
+    {
+      "file": "doc07.eml",
+      "quote": "Please contact us to request a refund.",
+      "action": "contact us to request a refund",
+      "who": "them",
+      "due": "2026-05-22"
+    },
+    {
+      "file": "doc08.eml",
+      "quote": "Please refund both tickets (318.40 EUR) and pay the compensation of 250 EUR per passenger. I expect your reply by 7 June 2026.",
+      "action": "refund both tickets (318.40 EUR) and pay the compensation of 250 EUR per passenger",
+      "who": "them",
+      "due": "2026-06-07"
+    },
+    {
+      "file": "doc09.eml",
+      "quote": "We will refund your tickets, 318.40 EUR in total, to your original payment method by 17 June 2026.",
+      "action": "refund",
+      "who": "them",
+      "due": "2026-06-17"
+    },
+    {
+      "file": "doc11.jpg",
+      "quote": "Bitte überweisen Sie den Betrag bis zum 10.07.2026.",
+      "action": "überweisen",
+      "who": "me",
+      "due": "2026-07-10"
+    },
+    {
+      "file": "doc12.eml",
+      "quote": "Bitte schicken Sie mir Kopien der Heizkostenabrechnung und der Ablesewerte.",
+      "action": "them",
+      "who": "them",
+      "due": "2026-06-20"
+    },
+    {
+      "file": "doc13.eml",
+      "quote": "die gewünschten Belege senden wir Ihnen bis zum 15.07.2026 zu",
+      "action": "send documents",
+      "who": "them",
+      "due": "2026-07-15"
+    },
+    {
+      "file": "doc15.jpg",
+      "quote": "Bitte reichen Sie ihn bis zum 31.07.2026 ein. Sonst müssen wir den Antrag ablehnen.",
+      "action": "reichen Sie den Kostenvoranschlag Ihrer Zahnarztpraxis ein",
+      "who": "them",
+      "due": "2026-07-31"
+    },
+    {
+      "file": "doc17.eml",
+      "quote": "Mit freundlichen Grüßen\nMara Vogt",
+      "action": "none",
+      "who": "me",
+      "due": "2026-07-14"
+    },
+    {
+      "file": "doc18.jpg",
+      "quote": "Bitte zahlen Sie den offenen Betrag zuzüglich 5,00 EUR Mahngebühr, insgesamt 417,80 EUR, bis zum 31.07.2026.",
+      "action": "zahlen",
+      "who": "them",
+      "due": "2026-07-31"
+    },
+    {
+      "file": "doc19.eml",
+      "quote": "Wann kann jemand kommen?",
+      "action": "Wann kann jemand kommen?",
+      "who": "them",
+      "due": "2026-08-03"
+    },
+    {
+      "file": "doc20.eml",
+      "quote": "unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5.",
+      "action": "them",
+      "who": "them",
+      "due": "2026-08-11"
+    },
+    {
+      "file": "doc21.eml",
+      "quote": "Bitte liefere bis zum 28.08.2026.",
+      "action": "liefern",
+      "who": "them",
+      "due": "2026-08-28"
+    },
+    {
+      "file": "doc22.txt",
+      "quote": "Neuer Termin: Dienstag, 18.08.2026, vormittags.",
+      "action": "me",
+      "who": "me",
+      "due": "2026-08-18"
+    },
+    {
+      "file": "doc24.eml",
+      "quote": "Das Ersatzteil trifft bis zum 04.09.2026 bei uns ein, danach melden wir uns wegen des Einbaus.",
+      "action": "them",
+      "who": "them",
+      "due": "2026-09-04"
+    },
+    {
+      "file": "doc25.eml",
+      "quote": "wir übernehmen für Ihre Aufbissschiene 380,00 EUR. Den Betrag überweisen wir Ihnen bis zum 11.09.2026.",
+      "action": "überweisen",
+      "who": "them",
+      "due": "2026-09-11"
+    },
+    {
+      "file": "doc26.eml",
+      "quote": "zahlbar bis zum 15.09.2026",
+      "action": "zahlbar bis zum 15.09.2026",
+      "who": "me",
+      "due": "2026-09-15"
+    },
+    {
+      "file": "doc29.eml",
+      "quote": "Ich schicke dir bis zum 18.09.2026 ein Angebot.",
+      "action": "me",
+      "who": "me",
+      "due": "2026-09-18"
+    },
+    {
+      "file": "doc30.eml",
+      "quote": "Bitte überweisen Sie den Beitrag von 145 EUR bis zum 02.10.2026 auf das Klassenkonto.",
+      "action": "überweisen den Beitrag von 145 EUR auf das Klassenkonto",
+      "who": "them",
+      "due": "2026-10-02"
+    },
+    {
+      "file": "doc31.eml",
+      "quote": "Der Kunde entscheidet Ende des Monats, bitte schick es uns bis zum 28.09.2026.",
+      "action": "me",
+      "who": "me",
+      "due": "2026-09-28"
+    },
+    {
+      "file": "doc33.eml",
+      "quote": "Bitte überweist den Betrag aus Rechnung 2026-031 bis zum 08.10.2026.",
+      "action": "überweist den Betrag aus Rechnung 2026-031",
+      "who": "them",
+      "due": "2026-10-08"
+    },
+    {
+      "file": "doc35.eml",
+      "quote": "eine Rechnung mit der Nummer 2026-031 ist bei uns nie eingegangen. Ohne Rechnung können wir leider keine Zahlung veranlassen.",
+      "action": "them",
+      "who": "them",
+      "due": "2026-10-06"
+    }
+  ],
+  "contradictions": [
+    {
+      "file_a": "doc01.jpg",
+      "quote_a": "Garantie: 24 Monate ab Kaufdatum.",
+      "file_b": "doc19.eml",
+      "quote_b": "Er ist noch in der Garantie.",
+      "explanation": "The invoice (doc01.jpg) states the warranty is 24 months from purchase date, while the email (doc19.eml) refers to the appliance being 'still in warranty' — which is consistent with the invoice. No contradiction."
+    },
+    {
+      "file_a": "doc20.eml",
+      "quote_a": "unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5.",
+      "file_b": "doc22.txt",
+      "quote_b": "Bis 12 Uhr war kein Techniker da und niemand hat abgesagt. Angeblich krank. Neuer Termin: Dienstag, 18.08.2026, vormittags.",
+      "explanation": "The service email (doc20.eml) schedules a technician for Tuesday, 11.08.2026, while the note (doc22.txt) states no technician arrived by 12 PM and a new appointment was set for Tuesday, 18.08.2026. This is a change of plan, not a contradiction."
+    },
+    {
+      "file_a": "doc20.eml",
+      "quote_a": "unser Techniker kommt am Dienstag, 11.08.2026, zwischen 8 und 12 Uhr zu Ihnen in den Ahornweg 5.",
+      "file_b": "doc24.eml",
+      "quote_b": "wie beim Termin am 18.08. besprochen, muss die Ablaufpumpe getauscht werden.",
+      "explanation": "The service email (doc20.eml) mentions a scheduled visit on 11.08.2026, while the follow-up email (doc24.eml) refers to a meeting on 18.08.2026. This is a changed plan, not a contradiction."
+    },
+    {
+      "file_a": "doc02.eml",
+      "quote_a": "gestern, am 30.01.2026, haben wir die Wohnung Gartenstraße 12, 2. OG links, an Ihre Mitarbeiterin Frau Seidel übergeben. Alle Schlüssel wurden zurückgegeben.",
+      "file_b": "doc04.jpg",
+      "quote_b": "bei der Wohnungsübergabe am 30.01.2026 wurden erhebliche Schäden am Parkett im Wohnzimmer festgestellt.",
+      "explanation": "Contradiction: The same date (30.01.2026) is mentioned for the handover in both documents, but doc02 states no damages were found, while doc04 claims significant damages were found. This is a factual contradiction."
+    },
+    {
+      "file_a": "doc04.jpg",
+      "quote_a": "bei der Wohnungsübergabe am 30.01.2026 wurden erhebliche Schäden am Parkett im Wohnzimmer festgestellt. Für die Instandsetzung behalten wir 640,00 EUR von Ihrer Kautiion ein.",
+      "file_b": "doc06.eml",
+      "quote_b": "Einen Parkettschaden gab es bei der Übergabe nicht.",
+      "explanation": "Contradiction: doc04 claims significant floor damage was found at the handover, while doc06 denies any such damage. This is a direct factual contradiction."
+    },
+    {
+      "file_a": "doc03.eml",
+      "quote_a": "Wir überweisen Ihnen die Kaution in voller Höhe von 1.950,00 EUR bis zum 31. März 2026.",
+      "file_b": "doc04.jpg",
+      "quote_b": "Für die Instandsetzung behalten wir 640,00 EUR von Ihrer Kautiion ein.",
+      "explanation": "Contradiction: doc03 states the full deposit (1.950 EUR) is to be returned, while doc04 states 640 EUR is retained for repairs. This is a direct financial contradiction."
+    },
+    {
+      "file_a": "doc06.eml",
+      "quote_a": "Ich fordere Sie auf, die vollständige Kaution von 1.950,00 EUR bis zum 19.05.2026 zu überweisen.",
+      "file_b": "doc04.jpg",
+      "quote_b": "Für die Instandsetzung behalten wir 640,00 EUR von Ihrer Kautiion ein.",
+      "explanation": "Contradiction: doc06 demands full deposit (1.950 EUR) to be returned, while doc04 states 640 EUR is retained. This contradicts the amount to be returned."
+    },
+    {
+      "file_a": "doc05.txt",
+      "quote_a": "Frau Seidel war dran. Sie weiß nichts von einem Parkettschaden und findet im Protokoll auch nichts dazu.",
+      "file_b": "doc04.jpg",
+      "quote_b": "bei der Wohnungsübergabe am 30.01.2026 wurden erhebliche Schäden am Parkett im Wohnzimmer festgestellt.",
+      "explanation": "Contradiction: doc05 states Frau Seidel is unaware of any damage, while doc04 claims damage was found. This contradicts the knowledge or documentation of the damage."
+    },
+    {
+      "file_a": "doc07.eml",
+      "quote_a": "We are sorry to inform you that flight NW 482 from Leipzig to Oslo today, 22 May 2026, has been cancelled due to a technical fault with the aircraft.",
+      "file_b": "doc09.eml",
+      "quote_b": "Unfortunately we cannot pay compensation. Flight NW 482 was cancelled because of severe weather conditions in Oslo, which are outside our control.",
+      "explanation": "The reason for cancellation is stated as 'technical fault' in doc07, but 'severe weather conditions' in doc09 — a direct contradiction in cause of cancellation."
+    },
+    {
+      "file_a": "doc07.eml",
+      "quote_a": "Please contact us to request a refund.",
+      "file_b": "doc14.txt",
+      "quote_b": "Agent \"Kim\" says the refund for K7QPLM was issued on 5 June. I checked my card statement: nothing has arrived.",
+      "explanation": "doc07 says 'contact us to request a refund' (implying not yet issued), while doc14 states refund was issued on 5 June — a contradiction in timing and status of refund."
+    },
+    {
+      "file_a": "doc09.eml",
+      "quote_a": "We will refund your tickets, 318.40 EUR in total, to your original payment method by 17 June 2026.",
+      "file_b": "doc14.txt",
+      "quote_b": "Agent \"Kim\" says the refund for K7QPLM was issued on 5 June.",
+      "explanation": "doc09 states refund by 17 June 2026, while doc14 claims it was issued on 5 June — a direct contradiction in date of issuance."
+    },
+    {
+      "file_a": "doc26.eml",
+      "quote_a": "der Katalog ist seit Freitag bei euch",
+      "file_b": "doc35.eml",
+      "quote_b": "eine Rechnung mit der Nummer 2026-031 ist bei uns nie eingegangen",
+      "explanation": "Mara behauptet, der Katalog sei seit Freitag bei der Agentur, was impliziert, dass die Rechnung (und damit die Zahlung) erwartet werden sollte. Doch die Buchhaltung sagt, die Rechnung sei nie eingegangen — was einen Widerspruch darstellt, da die Rechnung von Mara als eingegangen bezeichnet wird. Dies ist ein direkter Widerspruch zwischen der Behauptung von Mara und der offiziellen Buchhaltung."
+    },
+    {
+      "file_a": "doc26.eml",
+      "quote_a": "Anbei meine Rechnung 2026-031 über 1.480,00 EUR netto, zahlbar bis zum 15.09.2026",
+      "file_b": "doc35.eml",
+      "quote_b": "eine Rechnung mit der Nummer 2026-031 ist bei uns nie eingegangen",
+      "explanation": "Mara sendet eine Rechnung mit der Nummer 2026-031, die als eingegangen bezeichnet wird. Die Buchhaltung sagt jedoch, sie sei nie eingegangen — was einen direkten Widerspruch darstellt. Dies ist ein Widerspruch zwischen der Behauptung von Mara und der offiziellen Buchhaltung."
+    }
+  ],
+  "rejected_quotes": [],
+  "cut_off": [],
+  "contradiction_seconds": 49
+}

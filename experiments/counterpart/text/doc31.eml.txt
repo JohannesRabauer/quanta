@@ -1,0 +1,11 @@
+From: Tobias Renner <renner@helix-agentur.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-09-24T09:12:00Z
+Subject: Website-Angebot?
+
+Hallo Mara,
+
+wir warten noch auf dein Angebot für die 40 Seiten. Der Kunde entscheidet Ende des Monats, bitte schick es uns bis zum 28.09.2026.
+
+Viele Grüße
+Tobias

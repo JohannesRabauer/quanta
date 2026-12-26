@@ -1,0 +1,12 @@
+From: Tobias Renner <renner@helix-agentur.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-08-10T09:12:00Z
+Subject: Auftrag Übersetzung Produktkatalog
+
+Hallo Mara,
+
+wir nehmen dein Angebot an: Übersetzung des Produktkatalogs DE-EN für 1.480 EUR netto wie besprochen. Bitte liefere bis zum 28.08.2026.
+
+Viele Grüße
+Tobias
+Helix Agentur GmbH

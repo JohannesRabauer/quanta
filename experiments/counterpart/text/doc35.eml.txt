@@ -1,0 +1,11 @@
+From: Helix Agentur Buchhaltung <buchhaltung@helix-agentur.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-10-06T09:12:00Z
+Subject: Ihre Zahlungserinnerung
+
+Sehr geehrte Frau Vogt,
+
+eine Rechnung mit der Nummer 2026-031 ist bei uns nie eingegangen. Ohne Rechnung können wir leider keine Zahlung veranlassen.
+
+Mit freundlichen Grüßen
+Buchhaltung, Helix Agentur GmbH

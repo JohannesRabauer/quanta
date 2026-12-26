@@ -1,0 +1,11 @@
+From: VitaNova Krankenkasse <leistungen@vitanova.example>
+To: Mara Vogt <mara@vogt.example>
+Date: 2026-08-28T09:12:00Z
+Subject: Bewilligung, Vorgang L-774102
+
+Sehr geehrte Frau Vogt,
+
+wir übernehmen für Ihre Aufbissschiene 380,00 EUR. Den Betrag überweisen wir Ihnen bis zum 11.09.2026.
+
+Mit freundlichen Grüßen
+VitaNova Krankenkasse
