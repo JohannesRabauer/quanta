@@ -1,8 +1,8 @@
 # Quanta UI — functional specification
 
-Status: 2026-11-30, implemented on branch `claude/quarkus-frontend-a2bfff`.
+Status: implemented. Written 2026-11-30, Cases added 2026-12-26.
 
-The Next.js `frontend/` module is replaced by a UI served directly by the Quarkus backend.
+The earlier Next.js `frontend/` module was replaced by a UI served directly by the Quarkus backend.
 This document lists everything the UI must do from a user's point of view, then the
 technical decisions. Items marked **NEW** did not exist in the old Next.js UI; items marked
 **API NEW** needed a new (read-only) backend endpoint.
@@ -65,6 +65,29 @@ Ported from main's Next.js `/chat` page (see `PRD.md`). The backend answers from
 | C5 | Empty state with example questions (German and English); hint that answers come from the local model and should be checked | **NEW** |
 | C6 | When an answer arrives while another tab is open, a toast says it is ready | **NEW** |
 
+## 3c. Cases (Counterpart)
+
+Off unless `quanta.counterpart.enabled` is set; the tab then says how to switch it on. Method and limits:
+[counterpart.md](counterpart.md). Adding letters and mail import: [mail.md](mail.md).
+
+| # | Function | URL |
+|---|---|---|
+| K1 | Overview (`?view=cases`): state in one sentence, both sides on a time axis, *They owe you* / *You owe them*, *Worth a look* (new letters, cases without an answer, last days to cancel within 45 days), list of cases, progress of a running analysis | |
+| K2 | *Add letters* or drop files anywhere on the page; *Fetch mail* if a mailbox is set up; errors of the mail import are shown here | |
+| K3 | Check suggestions one by one next to the document, with keys C, O, D, E, X, S | `&act=review` |
+| K4 | Case: two-sided timeline, quotes that open the document at the passage, notes and calls, own deadlines, correct author or case, join and close | `&case=` |
+| K5 | Ask about a case, find gaps; every point with its passage, or a statement that nothing was found | |
+| K6 | Reminder letter from templates (German/English, three tones), open in the mail program, *I have sent it* | `&act=letter&duty=` |
+| K7 | Request for stored data (Article 15 GDPR) | `&act=request` |
+| K8 | Printable record; download of all originals as a ZIP | `&act=record` |
+| K9 | Who keeps their word: dates kept, delays and reply times per organisation | `&act=orgs` |
+| K10 | Contracts: twelve-month overview, cost per month, suggestions to check, own entries, ended contracts | `&act=contracts` |
+| K11 | Cancellation letter from a template, *I have sent it* | `&act=cancel&duty=-<contract id>` |
+| K12 | Calendar feed `/counterpart/calendar.ics` | |
+
+Rules: suggestions always look different from confirmed entries; every suggestion shows its passage; saving offers *Undo*
+where the action can be undone; text from documents and models is only inserted as text nodes.
+
 ## 4. Tags
 
 | # | Function | Status |
@@ -110,16 +133,16 @@ Ported from main's Next.js `/chat` page (see `PRD.md`). The backend answers from
 
 Authentication (Quanta still has none — run it on localhost or a trusted network only),
 editing the extracted text in the browser (edit the `.quanta.txt` file; Quanta keeps manual edits),
-file upload, pagination (backend returns at most a few dozen results), i18n of the UI text.
+pagination (backend returns at most a few dozen results), i18n of the UI text.
 
 ## 9. Technical decisions
 
 - **Static single page + vanilla JS, served by Quarkus** from
-  `backend/src/main/resources/META-INF/resources/` (`index.html`, `app/app.js`, `app/app.css`,
-  `app/icons.svg`). The backend already exposes a clean JSON API used by tests and other
+  `backend/src/main/resources/META-INF/resources/` (`index.html` with the icon sprite, `app/app.css`, and the ES modules
+  `app/app.js`, `counterpart.js`, `contracts.js`, `letter.js`, `insights.js`). The backend already exposes a clean JSON API used by tests and other
   clients, so the UI renders client-side from that API instead of duplicating the rendering in
-  Qute templates; no new Quarkus extension and no Node build step are needed. The app is a
-  single ES module (no framework, no third-party JS), so there is nothing to vendor and nothing
+  Qute templates; no new Quarkus extension and no Node build step are needed. The app is
+  a few ES modules (no framework, no third-party JS), so there is nothing to vendor and nothing
   that could phone home.
 - Same origin as the API → the CORS filter and `quarkus.http.cors.*` are removed.
 - Icons: a small inline SVG sprite (Lucide-style strokes, MIT-compatible paths drawn for this
@@ -156,9 +179,9 @@ minimal", density 6, motion 3) and adapted:
 - **Typography:** the suggested Plus Jakarta Sans would have to be downloaded; to stay fully
   offline and dependency-free the UI uses the system UI font stack (Segoe UI Variable on
   Windows) with a 16 px base, 1.5 line height, and `ui-monospace` for paths and OCR text.
-- **Layout:** sticky header (logo, search, pipeline status pill, theme toggle) and three views —
-  *Search*, *Tags*, *Pipeline* — switched via tabs and the URL (`?q=`, `&mode=exact`, `?tag=`,
-  `?view=ask|tags|pipeline`, `&ext=&from=&to=&ftag=` for filters, `&file=` for the selected file). Search view: results list (≈ 40 %) +
+- **Layout:** sticky header (logo, search, pipeline status pill, theme toggle) and five views —
+  *Search*, *Ask*, *Cases*, *Tags*, *Pipeline* — switched via tabs and the URL (`?q=`, `&mode=exact`, `?tag=`,
+  `?view=ask|cases|tags|pipeline`, `&ext=&from=&to=&ftag=` for filters, `&file=` for the selected file). Search view: results list (≈ 40 %) +
   detail panel on ≥ 960 px; below that the detail opens as a full-screen sheet.
 - **Spacing:** 4 px base scale (4/8/12/16/24/32/48), 44 px minimum targets, 8 px gaps.
 - **Accessibility:** skip link, landmarks, `aria-live` for result counts and toasts,

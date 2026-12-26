@@ -13,9 +13,15 @@ Off by default. In `.env` (Docker) or as environment variables:
 | `QUANTA_COUNTERPART_ME=Mara Vogt,mara@vogt.example` | Your names and mail addresses. Required: they tell your own mail from everyone else's. The first entry is the name given to the model |
 | `QUANTA_COUNTERPART_FOLDER=mail` | Only this subfolder of your documents. Recommended: every document costs two or more model calls |
 
+Then restart Quanta (command in the [README](../README.md#quick-start)) and open the **Cases** tab. All documents in scope
+are read once more; the local model takes about ten seconds for each, so begin with a small folder.
+
+![Checking a suggestion next to the document](images/check.png)
+
 Mail can be imported from your mailbox, and letters can be dropped on the page: [mail.md](mail.md). Both are always in
-scope, whatever `QUANTA_COUNTERPART_FOLDER` says. E-mails can also be `.eml` or `.msg` files in the watched folder. For a phone call, save a short text file. E-mails that were
-extracted before the sender, date and subject were kept have to be extracted again: delete their `.quanta.txt` files.
+scope, whatever `QUANTA_COUNTERPART_FOLDER` says. E-mails can also be `.eml` or `.msg` files in the watched folder. Phone
+calls are logged in the case. E-mails that were extracted before the sender, date and subject
+were kept have to be extracted again: delete their `.quanta.txt` files.
 
 ## What you can do
 
@@ -61,9 +67,7 @@ extracted before the sender, date and subject were kept have to be extracted aga
 4. `CounterpartAnalyst.judge`: code finds every sentence with a deadline (`DeadlineSentences`); for those the model did
    not report, it is asked who has to act.
 5. `CounterpartAnalyst.compare`: a second look before a document with a new file number joins an existing case.
-
 6. "Sie erhalten 900 Euro bis …" is a promise of the writer, whatever the model says about who has to act.
-
 7. `ContractAnalyst`: only for documents that name a length of time or speak of cancelling, and not for your own mails.
    The model names start, end, term, notice, renewal and price; `ContractFinder` looks for the sentence or table line
    that says so (`Clauses`) and drops every value for which there is none. A second question settles whose contract it

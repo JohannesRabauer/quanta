@@ -1,5 +1,9 @@
 # Quanta Product Specification
 
+> The original product specification for search. Since then Quanta also got a chat ([PRD.md](PRD.md)), a new extraction
+> stage ([docs/extraction-spec.md](docs/extraction-spec.md)), mail import ([docs/mail.md](docs/mail.md)) and the optional Cases tab
+> ([docs/counterpart.md](docs/counterpart.md)). Where they differ, those documents are right.
+
 ## 1. Product summary
 
 Quanta is a local-first semantic file discovery application. It watches a configured folder, extracts document text, enriches documents with AI-generated summaries and tags, stores embeddings and metadata in PostgreSQL with pgvector, and exposes a search UI for finding files by meaning instead of only exact keywords.
@@ -240,8 +244,7 @@ flowchart TD
 
 ## 12. Future enhancements
 
-1. Add excerpt or highlighted chunk previews for each result.
-2. Store and display file size and content type explicitly.
-3. Add ingestion status visibility in the UI.
-4. Add document opening or filesystem handoff actions.
-5. Improve exact-tag storage with a normalized relational model if the dataset grows substantially.
+Done since: excerpts for each result, pipeline status in the UI, opening the original file.
+
+1. Store and display file size and content type explicitly.
+2. Improve exact-tag storage with a normalized relational model if the dataset grows substantially.

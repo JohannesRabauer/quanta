@@ -13,6 +13,8 @@
 - **Two-stage pipeline (extract → index)**: Stage 1 *extraction* turns every file into `<name>.<ext>.quanta.txt` (Markdown; images/scanned PDFs via a local Ollama vision model `qwen3-vl:4b-instruct`, PDF text layer, Tika for office/text) and stores the text in the `extraction` table. Stage 2 *indexing* creates summary, tags and embeddings from the extracted text. Spec: [`docs/extraction-spec.md`](docs/extraction-spec.md) (read it before touching this code).
 - **Smart Ingestion**: Chunks documents, computes embeddings, stores vectors + metadata
 - **Semantic Search**: Natural language search powered by local LLM (Ollama)
+- **Cases (Counterpart), optional**: sorts letters and mail into cases, collects who owes what by when, finds contracts and their last day to cancel. The model only proposes; code proves every value against the text; nothing counts until the user confirms it. Off by default. Guide: [`docs/counterpart.md`](docs/counterpart.md) (read it before touching this code)
+- **Inbox**: read-only IMAP import and letters added in the browser, stored outside the documents folder. Guide: [`docs/mail.md`](docs/mail.md)
 - **Local-First**: No cloud dependencies - runs entirely on local infrastructure
 - **Built-in web UI**: dependency-free HTML/CSS/JS served by Quarkus itself (search, details with extracted text, tags, pipeline status); no CDN assets. Spec: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md)
 
@@ -33,6 +35,7 @@
 │            Browser: web UI served by the backend            │
 │  - Search, results + detail panel, extracted text           │
 │  - Tags overview + editing, pipeline status / run trigger   │
+│  - Ask (chat), Cases (deadlines, contracts, letters)        │
 └────────────────┬────────────────────────────────────────────┘
                  │ same origin: static files + REST API
 ┌────────────────▼────────────────────────────────────────────┐
@@ -45,6 +48,8 @@
 │  - DocumentAnalysisService (LLM: summary/tags/relations)    │
 │  - EmbeddingService (chunk index in pgvector)               │
 │  - RetrievalService (hybrid search), ChatService (RAG chat) │
+│  - CounterpartService (cases, deadlines, contracts)         │
+│  - MailImportService + Inbox (IMAP import, added letters)   │
 └────────────┬──────────────────────┬─────────────────────────┘
              │                      │
 ┌────────────▼──────────┐  ┌────────▼────────────┐
@@ -52,6 +57,7 @@
 │  - File metadata      │  │  - LLM models       │
 │  - Vector embeddings  │  │  - Embedding models │
 │  - Hashes (dedup)     │  │                     │
+│  - Cases + contracts  │  │                     │
 └───────────────────────┘  └─────────────────────┘
 ```
 
@@ -77,18 +83,26 @@ ai-file-search/
 │   │   │   ├── RetrievalService.java
 │   │   │   └── TextExtractorService.java
 │   │   ├── storage/           # Data access (jOOQ): FileMetadata(+Repository), FullTextSearchRepository
-│   │   └── extraction/        # Extraction stage + ExtractionResource
+│   │   ├── extraction/        # Extraction stage + ExtractionResource
+│   │   ├── inbox/             # Inbox folder, IMAP import, InboxResource
+│   │   └── counterpart/       # Cases tab
+│   │       ├── CounterpartService.java    # third stage: sort, find deadlines and contracts, check
+│   │       ├── CounterpartAnalyst.java    # prompts: case, obligations, judge, compare
+│   │       ├── ContractAnalyst.java       # prompts: terms of a contract, whose contract it is
+│   │       ├── ContractFinder.java        # keeps only values proven by a sentence (Clauses, Durations)
+│   │       ├── ContractTerms.java         # last day to cancel, plain date arithmetic
+│   │       ├── CaseInsightService.java    # ask about a case, find gaps (prompts: CaseAssistant)
+│   │       └── CounterpartResource.java, ContractResource.java
 │   ├── src/main/resources/
 │   │   ├── application.properties
 │   │   ├── db/migration/      # Flyway migrations (V1 baseline, ...) - also the input of the jOOQ codegen
 │   │   └── META-INF/resources/ # Web UI (served at /)
 │   │       ├── index.html     # Shell, icon sprite, theme bootstrap
-│   │       └── app/           # app.js (vanilla ES module), app.css, favicon.svg
+│   │       └── app/           # ES modules (app, counterpart, contracts, letter, insights), app.css
 │   ├── pom.xml               # Maven dependencies
 │   └── Dockerfile.with-build
 │
 ├── db/                        # Database setup
-│   ├── Dockerfile
 │   └── init/                 # SQL initialization scripts
 │
 ├── ollama/                    # Ollama configuration
@@ -99,7 +113,11 @@ ai-file-search/
 ├── resources/
 │   └── demo-files/           # Sample files for testing
 │
-├── docker-compose.yml        # Full stack orchestration
+├── docs/                     # Guides and specs; start with README.md
+├── experiments/              # Measurements on invented documents
+├── docker-compose.yml        # Database + backend; always add one of the next two
+├── docker-compose.ollama.yml # Local models
+├── docker-compose.openai.yml # OpenAI
 ├── README.md                 # Project documentation
 └── agent.md                  # This file
 ```
@@ -109,7 +127,7 @@ ai-file-search/
 ## 🧾 Extraction Stage (summary)
 
 Full spec: `docs/extraction-spec.md`. Key points:
-- Pipeline `extract → index`; each stage toggled by `quanta.extraction.enabled` / `quanta.indexing.enabled`. The vision model does not fit the 6 GB GPU together with the chat/embedding models, so extraction runs over all pending files (newest first, resumable per file), then indexing.
+- Pipeline `extract → index → cases` (the last one: `quanta.counterpart.enabled`); the first two toggled by `quanta.extraction.enabled` / `quanta.indexing.enabled`. The vision model does not fit the 6 GB GPU together with the chat/embedding models, so extraction runs over all pending files (newest first, resumable per file), then indexing.
 - Output `MIRROR` (default, `quanta.extraction.mirror-path`, documents mount read-only) or `SIDECAR` (next to originals, needs rw mount). Docker host paths: `QUANTA_DOCUMENTS_PATH`, `QUANTA_EXTRACTED_PATH`.
 - `.quanta.txt` has front matter (`quanta-source`, `quanta-source-sha256`, ...) and `<!-- page N -->` markers. Never overwrite/delete a `.quanta.txt` without Quanta front matter; manually edited files (hash differs from `written_sha256`) are never overwritten and their text is used for DB/indexing; source + manual edit changed → status `CONFLICT`.
 - Table `extraction` (PK `source_path`; `content_sha256`, `output_path`, `method`, `model`, `status`, `text`, `written_sha256`, ...) with a German+English GIN full-text index; `file_metadata.content_sha256` links indexing to hashes.
@@ -139,6 +157,17 @@ OpenAPI: `/q/openapi`, Swagger UI in dev mode: `/q/swagger-ui`.
 | `GET /indexing/status` | `{enabled, running, currentFile, done, total, startedAt, finishedAt, lastResult}` of the indexing stage, which runs after every extraction run |
 | `GET /extraction/files?status=FAILED,CONFLICT&limit=200` | Extraction rows with these statuses (no text), newest first |
 | `GET /extraction/file?path=` | One extraction row incl. `text`, `method`, `model`, `pageCount`, `outputPath`, `error`; 404 if unknown |
+| `POST /extraction/unlock` | `{path, password}`: reads one password-protected PDF; 422 if the password is wrong; it is not stored |
+| `GET /inbox/status`, `POST /inbox/mail` | Uploads and mail import: state; fetch mail now |
+| `PUT /inbox/files?name=` | Body `application/octet-stream`: add a letter (at most 50 MB) |
+| `GET /counterpart/status`, `POST /counterpart/run` | Cases: state of the analysis; start it |
+| `GET /counterpart/overview`, `/history`, `/cases/{id}`, `/source?path=` | Data of the Cases tab; `source` is the text of a document with its proven passages |
+| `POST /counterpart/cases/{id}/ask`, `/check` | Answer a question from one case with quotes; find unanswered questions and contradictions |
+| `PUT /counterpart/cases/{id}`, `POST .../merge`, `.../notes`, `.../obligations` | Edit or join cases, add notes and deadlines |
+| `PUT /counterpart/obligations/{id}`, `DELETE /counterpart/obligations/{id}`, `/notes/{id}` | Confirm, change or delete |
+| `PUT /counterpart/documents/case?path=`, `/documents/author?path=` | Correct the case or the writer of a document |
+| `GET /counterpart/cases/{id}/bundle.zip`, `/counterpart/calendar.ics` | All originals of a case; calendar feed |
+| `GET, POST /counterpart/contracts`, `PUT, DELETE /counterpart/contracts/{id}` | Contracts with the calculated last day to cancel (`?today=` sets the reference day); periods are ISO 8601 (`P3M`) |
 
 ---
 
@@ -182,8 +211,13 @@ cd backend
 
 ```bash
 cd backend
-./mvnw test
+./mvnw test     # unit tests
+./mvnw verify   # plus integration tests and the jOOQ check (needs Docker)
 ```
+
+Do not run `verify` while the Ollama container is busy on a machine with little memory. How well the model recognises
+things is measured separately: `experiments/counterpart` and `experiments/contracts`. Use invented documents only; the
+repository is public.
 
 ---
 
@@ -226,6 +260,9 @@ Stores file information (summary, tags, relations, hashes, `index_version`). Emb
 
 **Columns**: `path` (PK), `last_modified`, `content_sha256`, `indexed_text_sha256`, `index_version`, `summary`, `tags` (comma-separated), `relations`. The authoritative definition is `backend/src/main/resources/db/migration/`.
 
+### Tables: `counterpart_*`
+`counterpart_case`, `counterpart_document`, `counterpart_obligation`, `counterpart_note`, `counterpart_contract` (V3 to V6). Rows the user confirmed or changed are never overwritten by a later run. Raise `CounterpartService.ANALYSIS_VERSION` when prompts or rules change: every document is then analysed again once.
+
 ### Data layer: Flyway + jOOQ
 - **Schema = Flyway migrations** in `backend/src/main/resources/db/migration/` (`V<n>__description.sql`, run at startup). There is no Hibernate/Panache any more; Hibernate-style auto-DDL does not exist.
 - **Databases created before Flyway** (by Hibernate `update`) are adopted with `quarkus.flyway.baseline-on-migrate=true` + `baseline-version=1`: V1 is skipped for them, V2 (idempotent `ADD COLUMN IF NOT EXISTS`/`CREATE INDEX IF NOT EXISTS`) catches up very old installs. Empty databases run V1, V2, ... The baseline only happens for a non-empty schema without `flyway_schema_history`, so the pgvector extension (objects owned by the extension) does not count as content. A legacy column `file_metadata.vector_uuid` may still exist in old databases; it is not used and not in V1.
@@ -244,10 +281,11 @@ Stores file information (summary, tags, relations, hashes, `index_version`). Emb
 Full functional spec and design decisions: [`docs/frontend-functional-spec.md`](docs/frontend-functional-spec.md).
 
 - `index.html`: header (search field with All/Exact mode, pipeline status pill, theme toggle), tabs
-  (Search / Ask / Tags / Pipeline), an inline SVG icon sprite, and a tiny inline script that applies the stored theme
+  (Search / Ask / Cases / Tags / Pipeline), an inline SVG icon sprite, and a tiny inline script that applies the stored theme
   before first paint.
-- `app/app.js`: one ES module. State lives in a plain `state` object and the URL (`?q=&mode=exact`, `?tag=`,
-  `?view=ask|tags|pipeline`, filters `&ext=&from=&to=&ftag=`, `&file=` for the selected file); `render()` derives the DOM from it. Stale search
+- `app/counterpart.js` (Cases tab), `contracts.js` (contracts page), `letter.js` (letter templates), `insights.js` (track records, silent cases).
+- `app/app.js`: entry module. State lives in a plain `state` object and the URL (`?q=&mode=exact`, `?tag=`,
+  `?view=ask|cases|tags|pipeline`, filters `&ext=&from=&to=&ftag=`, `&file=` for the selected file); `render()` derives the DOM from it. Stale search
   responses are ignored via a sequence number. Pipeline status is polled every 3 s while running, 30 s otherwise,
   paused while the tab is hidden.
 - `app/app.css`: semantic colour tokens on `:root`, dark values under `prefers-color-scheme: dark` (unless
@@ -282,7 +320,7 @@ pgvector store of `EmbeddingService`: one row per chunk (~3,000 chars with 300 o
 ### Changing AI Models
 1. Update Ollama model in `ollama/init/run_ollama.sh`
 2. Modify model references in `application.properties`
-3. Restart Ollama container: `docker compose restart ollama`
+3. Restart the Ollama container: `docker restart ollama-quanta`
 
 ---
 
@@ -344,22 +382,22 @@ pgvector store of `EmbeddingService`: one row per chunk (~3,000 chars with 300 o
 - Related topics/entities extraction
 - Built-in web UI: hybrid search, details with extracted text and original file, tag overview/editing, pipeline status and run trigger, light/dark mode
 - Docker-based deployment
+- Cases: deadlines, contracts, letters, questions with proof, calendar, printable record (tested with invented documents only)
+- Mail import over IMAP (read-only) and adding letters in the browser
 
 ### 🚧 Known Limitations
 - No user authentication
 - Single-user system
-- Limited file format support (text-based primarily)
-- Basic error handling
+- Mail import: one mailbox, no OAuth sign-in (Microsoft 365, Outlook.com)
+- Cases: the model misses things and gets some wrong; see the limits in `docs/counterpart.md`
 - No search history
 - No pagination for large result sets
 
 ### 💡 Potential Improvements
 - Implement user authentication
-- Add search filters (date range, file type, size)
 - Pagination for search results
 - Export search results
 - Advanced query syntax
-- File upload via UI
 
 ---
 
@@ -369,17 +407,14 @@ pgvector store of `EmbeddingService`: one row per chunk (~3,000 chars with 300 o
 # View running containers
 docker ps
 
-# View all logs
-docker compose logs -f
-
 # View specific service logs
 docker logs backend-quanta -f
 
 # Restart a service
-docker compose restart backend
+docker restart backend-quanta
 
 # Rebuild and restart
-docker compose up --build backend
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d --build
 
 # Access database
 docker exec -it db-quanta psql -U quanta -d quanta
@@ -387,8 +422,8 @@ docker exec -it db-quanta psql -U quanta -d quanta
 # Check Ollama models
 docker exec ollama-quanta ollama list
 
-# Clean up everything
-docker compose down -v
+# Stop everything (the data stays in its folders)
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml down
 ```
 
 ---
@@ -408,6 +443,6 @@ See repository root for license details.
 
 ---
 
-**Last Updated**: November 30, 2026  
+**Last Updated**: December 26, 2026  
 **Version**: 1.0.0-SNAPSHOT  
 **Maintainer**: AI File Search Team

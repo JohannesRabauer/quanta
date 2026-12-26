@@ -41,7 +41,7 @@ delete does not come back. `mail/.state.properties` remembers how far each folde
 (files that are still there are kept). Mails over 25 MB are left out and counted in the log.
 
 **What it costs:** without `QUANTA_COUNTERPART_ENABLED` mail is only searchable. With it, every mail takes the local model
-several seconds; 90 days of a busy mailbox can take hours the first time. Start with a smaller number of days.
+about ten seconds; 90 days of a busy mailbox can take hours the first time. Start with a smaller number of days.
 
 With the OpenAI profile, the text of your mail is sent to OpenAI, like that of all other documents.
 

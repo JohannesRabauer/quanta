@@ -1,127 +1,78 @@
-<!--
-	README.md for the backend service of the ai-file-search project.
-	Purpose: give new developers and operators a clear, Windows-friendly guide to build/run/configure the service.
--->
+# Quanta backend
 
-# ai-file-search — backend
+The Quarkus service behind Quanta: reads files, indexes them, answers searches and questions, runs the Cases analysis and
+serves the web interface. What Quanta is and how to run all of it: [README](../README.md).
 
-This repository contains the backend service for the ai-file-search project (Quarkus-based). It provides file ingestion, metadata storage, text extraction, embedding generation, retrieval/search and summarization capabilities for files kept in the configured storage.
+## Run it for development
 
-This README covers project purpose, quick start (Windows / PowerShell), configuration, API overview and the current roadmap status (including work-in-progress items).
-
-## Key features
-
-- Watch a file directory and ingest file metadata
-- Extract text from files for indexing
-- Generate embeddings for content and store metadata
-- Retrieve and search files using semantic + metadata queries
-- Summarize text content on demand
-- REST API for programmatic access
-
-## Status
-
-- Core backend functionality implemented (file metadata, extraction, embeddings, retrieval, summarization).
-- Image analysing and fixing repeated analysing: work in progress — see Roadmap below.
-
-## Quick start (Windows / PowerShell)
-
-Prerequisites
-
-- Java (JDK) compatible with the project (the project uses the Maven wrapper so a system JDK is sufficient).
-- Git (optional)
-- Internet access for Maven to resolve dependencies on first run.
-
-Recommended commands (PowerShell):
+You need a JDK 21 or newer and Docker. Start the database and Ollama without the backend container (repository root):
 
 ```powershell
-# Run in dev mode (live coding)
-.\mvnw.cmd quarkus:dev
-
-# Build a packaged app (skip tests for fast iteration)
-.\mvnw.cmd -DskipTests package
-
-# Run the produced runnable app (Quarkus layout)
-java -jar target\quarkus-app\quarkus-run.jar
+docker compose -f docker-compose.yml -f docker-compose.ollama.yml up -d --scale backend=0
 ```
 
-Notes:
-
-- Use `mvnw.cmd` on Windows (the wrapper is included in the repository). On Unix/macOS use `./mvnw`.
-- For native builds or containerized builds, follow Quarkus native guidance — those flows require additional toolchains (GraalVM or container runtime).
-
-## Configuration
-
-Configuration lives in `src/main/resources/application.properties` (and the equivalent config under `target/classes` when packaged). Typical properties to check or override:
-
-- server port and HTTP settings
-- storage path or database connection used for file metadata
-- embedding provider configuration (API keys, endpoints) — be careful with secrets, prefer environment variables or a secrets store
-
-Set properties via environment variables or JVM arguments when running in production. Example:
+Then in `backend/`:
 
 ```powershell
-# Example: set a property via JVM -D flag
-java -Dquanta.storage.path=C:\\data\\files -jar target\\quarkus-app\\quarkus-run.jar
+./mvnw quarkus:dev
 ```
 
-## API overview
+Open http://localhost:8080. Changes to Java and to the web interface show up on reload. For OpenAI, set `OPENAI_API_KEY`,
+use `docker-compose.openai.yml` and add `-Dquarkus.profile=openai`.
 
-The backend exposes REST endpoints to manage files, metadata, search and summarization. Exact endpoints and payloads are implemented in `src/main/java/dev/rabauer/quanta/backend/resources`.
+Swagger UI: http://localhost:8080/q/swagger-ui (dev mode only).
 
-Common responsibilities exposed by the API:
+## Where things are
 
-- Ingest file or register metadata
-- List / get file metadata
-- Trigger text extraction or summarization for a file
-- Run a semantic search / retrieval (query -> ranked results)
-- Health and diagnostic endpoints
+`src/main/java/dev/rabauer/quanta/backend/`:
 
-If you need a fully-specified OpenAPI contract, run the service in dev mode and open the Quarkus Dev UI or the automatic OpenAPI/Swagger endpoint (Quarkus typically serves it at `/q/swagger-ui` in dev mode).
+| Package | What it does |
+|---|---|
+| `extraction` | Stage 1: text from files (text layer, Tika, vision model), `.quanta.txt` files, full-text index |
+| `services` | Folder watcher, stage 2 (summary, tags, embeddings), search, chat |
+| `counterpart` | Stage 3, optional: cases, deadlines, contracts ([how it works](../docs/counterpart.md#how-it-works)) |
+| `inbox` | Mail import and letters added in the browser ([guide](../docs/mail.md)) |
+| `resources` | REST endpoints for search, files, tags, chat and indexing |
+| `storage` | Data access with jOOQ |
 
-## Development notes
+The web interface is in `src/main/resources/META-INF/resources/`: plain HTML, CSS and ES modules, no Node.js, no build step.
+It loads nothing from other servers; keep it that way.
 
-- Source layout: `src/main/java/...` (Quarkus Java project structure).
-- Important packages:
-	- `extraction` — extraction stage (vision OCR, `.quanta.txt`, full-text index) and its REST endpoints
-	- `resources` — JAX-RS REST endpoints
-	- `services` — core business logic (embedding service, retrieval, text extractor, summarizer)
-	- `storage` — file metadata entity & repository
+All endpoints are listed in [agent.md](../agent.md#-api-endpoints).
 
-- Use the included Maven wrapper (`mvnw` / `mvnw.cmd`) to ensure consistent builds.
-- When changing persistent models, ensure repository migrations or schema updates are handled.
+## Settings
 
-## Roadmap and known WIP items
+`src/main/resources/application.properties`, or environment variables; see [docs/configuration.md](../docs/configuration.md).
+Never commit passwords or API keys.
 
-- Improve image analysing (in progress): image content analysis (OCR, scene/text detection) is being added.
-- Fix repeated analysing: there's known behaviour where the same file can be re-analyzed multiple times; a fix is being implemented to de-duplicate or detect unchanged files and avoid repeated work.
-- Add more end-to-end tests for retrieval and summarization
-- Improve CI/CD and publish container images
+## Tests
 
-If you want to help, see the Contribution section below.
+```powershell
+./mvnw test
+```
 
-## Contributing
+```powershell
+./mvnw verify
+```
 
-1. Fork the repository and create a feature branch.
-2. Run tests and linters locally.
-3. Open a pull request describing the change and include small, focused commits.
+`verify` also runs the integration tests against a real Postgres (Testcontainers, needs Docker) and checks that the generated
+jOOQ classes match the migrations. Use invented documents in tests: the repository is public.
 
-When working on sensitive configuration (API keys, credentials), do not commit secrets — use environment variables or a secrets manager.
+How well the model recognises deadlines and contracts is measured separately, see
+[experiments/counterpart](../experiments/counterpart/README.md) and [experiments/contracts](../experiments/contracts/README.md).
 
-## Troubleshooting
+## Changing the database schema
 
-- If the app fails to start, check `target/classes/application.properties` and the console logs for binding or missing configuration errors.
-- For dependency issues, try clearing the local Maven repository for the project and re-run the wrapper: `.\\mvnw.cmd -U clean package`.
+Flyway applies `src/main/resources/db/migration/V*.sql` at startup. Databases from before Flyway are adopted as version 1
+without touching their data.
 
-## Contact / Support
+1. Add `V<next>__description.sql`. Never edit a migration that has already been applied.
+2. Generate the jOOQ classes again (needs Docker):
 
-If you need help with the backend, open an issue in the repository describing the problem, the steps to reproduce and the relevant logs.
+   ```powershell
+   ./mvnw -Pjooq-regenerate generate-sources
+   ```
+3. Commit both. The generated classes in `src/main/jooq-generated/` are committed so that the Docker build works without a
+   Docker daemon. If you forget, `./mvnw verify` fails. `-Djooq.codegen.skip=true` skips generation and check.
 
-## License
-
-There is no licence file in this repository yet. Until one is added, no licence is granted; ask the project owner before reusing the code.
-
----
-
-Notes:
-- This README was updated to reflect current project responsibilities and to call out the image analysing and repeated-analysing fix as work-in-progress.
-
+`embedding_chunks` is not in the migrations: the pgvector store creates it, because its dimension depends on the model.

@@ -1,6 +1,6 @@
 # Local extraction stage — specification
 
-Status: agreed 2026-11-30, in implementation on branch `feature/local-extraction`.
+Status: implemented (agreed 2026-11-30, last checked against the code 2026-12-26).
 
 ## Goal
 
@@ -13,7 +13,8 @@ consumes the extracted text instead of running Tika itself.
 The `.quanta.txt` files are a durable product of their own: another AI can use them later
 without Quanta.
 
-Pipeline: **extract → index**. Both stages can run independently (config flags).
+Pipeline: **extract → index → cases** (the last one only if switched on, see [counterpart.md](counterpart.md)). The first two
+can be switched off separately. Besides the watched folder, the inbox ([mail.md](mail.md)) is scanned in the same way.
 The OpenAI provider stays available; with the Ollama setup nothing leaves the machine.
 
 ## Hardware target
@@ -28,7 +29,7 @@ Reference machine: RTX 3060 Laptop, 6 GB VRAM, 16 GB RAM.
 - The vision model does not fit in VRAM together with the other models → extraction runs as its own stage over all pending files,
   then indexing runs (chat + embedding models alternate, `OLLAMA_MAX_LOADED_MODELS=2` avoids reloads). Ollama must not pin all models in memory (no `OLLAMA_KEEP_ALIVE=-1`, no
   `ollama run` preloading).
-- Images are downscaled before sending (default max long edge 1600 px) to bound VRAM/tokens.
+- Images are downscaled before sending (default max long edge 1280 px) to bound VRAM/tokens.
 - Expected throughput is roughly 10–30 s per page → the first run over a large archive takes
   days. Extraction must be resumable (per-file commit), process **newest files first**, and
   report progress.
@@ -41,8 +42,9 @@ Reference machine: RTX 3060 Laptop, 6 GB VRAM, 16 GB RAM.
 | `quanta.indexing.enabled` | `true` | Run the indexing stage |
 | `quanta.extraction.output-mode` | `MIRROR` | `MIRROR` or `SIDECAR` |
 | `quanta.extraction.mirror-path` | — (required in MIRROR) | Root of the mirror folder, must not be inside the watched folder |
-| `quanta.extraction.max-image-edge` | `1600` | Downscale limit in px |
-| `quanta.extraction.pdf-render-dpi` | `200` | DPI for rendering PDF pages without usable text layer |
+| `quanta.extraction.max-image-edge` | `1280` | Downscale limit in px |
+| `quanta.extraction.pdf-render-dpi` | `150` | DPI for rendering PDF pages without usable text layer |
+| `quanta.extraction.concurrency` | `2` (Docker with Ollama: `1`) | Files extracted at the same time; keep equal to `OLLAMA_NUM_PARALLEL` |
 | `quanta.extraction.pdf-min-text-chars` | `50` | Minimum chars on a page for its text layer to count as usable |
 | `quanta.extraction.max-file-size-mb` | `200` | Larger files are skipped |
 | `quanta.extraction.max-deletion-ratio` | `0.5` | Deletion guard: if more than this share of tracked sources (and more than 10 files) vanished, or the walk found no files while rows exist, the sync step skips all deletions (rows, outputs, orphan outputs, empty dirs), logs an ERROR and sets `deletionsSkipped` in the run summary. Set `1.0` temporarily to confirm a real mass deletion |
@@ -101,9 +103,11 @@ logged; the manual file stays untouched.
 | Files | Method |
 |---|---|
 | Images: jpg, jpeg, png, tif/tiff (all pages), bmp, gif, webp | Vision model |
-| PDF | Per page: text layer if usable (≥ `pdf-min-text-chars` meaningful chars), otherwise render page → vision model. Result method `pdf-text`, `vision` or `mixed` |
-| Office / text: doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, txt, md, csv, html, htm, xml, json, eml, msg, epub | Tika, also written as `.quanta.txt` |
-| HEIC, archives, executables, media, everything else | Skipped (status `UNSUPPORTED`) |
+| PDF, and Illustrator `.ai` files with a PDF inside | Per page: text layer if usable (≥ `pdf-min-text-chars` meaningful chars), otherwise render page → vision model. Result method `pdf-text`, `vision` or `mixed` |
+| Office / text: doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, txt, md, csv, html, htm, xml, json, eml, msg, epub, and more Office, OpenDocument and plain-text formats (`ExtractionRules`) | Tika, also written as `.quanta.txt` |
+| zip | Not unpacked; the list of its entries is made searchable |
+| No file extension | Recognised as PDF or image by the first bytes |
+| HEIC, other archives, executables, media, everything else | Skipped (status `UNSUPPORTED`) |
 
 Always ignored: `*.quanta.txt`, hidden files and directories (name starts with `.`), the mirror
 folder if it lies under the watched root (config error, logged), files over the size limit.
