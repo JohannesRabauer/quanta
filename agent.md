@@ -439,7 +439,7 @@ docker compose -f docker-compose.yml -f docker-compose.ollama.yml down
 
 ## 📜 License
 
-PolyForm Noncommercial 1.0.0, see [LICENSE.md](LICENSE.md).
+AGPL-3.0, see [LICENSE](LICENSE).
 
 ---
 

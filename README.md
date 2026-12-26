@@ -159,6 +159,7 @@ Contributions are welcome. If you plan to add features or fix bugs:
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md): use, change and share Quanta for any non-commercial purpose, at home, for a hobby,
-in schools, charities and public institutions. For commercial use, please ask first. The parts Quanta builds on (such as
-Quarkus, PostgreSQL and the AI models) have their own licences.
+Copyright 2025-2026 Johannes Rabauer. Quanta is open source under the [GNU Affero General Public License, version 3](LICENSE)
+(AGPL-3.0). You may use, change and share it, also commercially. If you pass on a changed version or let others use it over a
+network, you must give them its source code under the same licence. The parts Quanta builds on (such as Quarkus,
+PostgreSQL and the AI models) have their own licences.
