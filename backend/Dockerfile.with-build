@@ -25,7 +25,7 @@ FROM eclipse-temurin:25_36-jre-alpine
 RUN apk add --no-cache fontconfig font-liberation ttf-dejavu \
     && addgroup -g 1000 quanta \
     && adduser -D -u 1000 -G quanta quanta \
-    && mkdir -p /app/extracted \
+    && mkdir -p /app/extracted /app/inbox \
     && chown -R quanta:quanta /app
 
 # Set working directory

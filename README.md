@@ -275,7 +275,7 @@ from (same origin), so no CORS configuration is needed.
 - If you change models or Ollama settings, restart the Ollama service to pick up configuration changes.
 - **Startup order:** the Ollama container becomes *healthy* only after all required models are pulled, and the backend waits for that (plus a healthy database). The first start downloads several GB, so the backend can take a while to appear; `docker compose ps` shows the state. The backend's health is `http://localhost:8080/q/health/ready`.
 - **Ports are published on `127.0.0.1` only** (backend 8080, Postgres 15432, Ollama 11434). Set `QUANTA_BIND_ADDRESS=0.0.0.0` to expose them to the network — there is no authentication, so only do that on a trusted network.
-- The backend container runs as a non-root user (uid 1000). On a Linux host, `QUANTA_EXTRACTED_PATH` must be writable by uid 1000.
+- The backend container runs as a non-root user (uid 1000). On a Linux host, `QUANTA_EXTRACTED_PATH` and `QUANTA_INBOX_PATH` must be writable by uid 1000.
 - Postgres no longer uses `trust` authentication. A database that was created earlier keeps the old `pg_hba.conf` inside `db/data/`; edit it there (or recreate the database) if you want password authentication for existing data.
 
 ## ⚙️ Environment variables
@@ -292,6 +292,8 @@ from (same origin), so no CORS configuration is needed.
 | `QUANTA_DB_PASSWORD` | Docker Compose | Postgres password (default `not-secure`; only relevant for a fresh `db/data`) |
 | `QUANTA_EMBEDDING_MODEL`, `QUANTA_CHAT_MODEL`, `QUANTA_VISION_MODEL` | Docker Compose (Ollama) | Ollama models that get pulled and used (defaults `qwen3-embedding:0.6b`, `qwen3-vl:4b-instruct` for chat and vision). Keep the embedding model's dimension in sync with `quarkus.langchain4j.pgvector.dimension` |
 | `QUANTA_COUNTERPART_ENABLED`, `QUANTA_COUNTERPART_ME`, `QUANTA_COUNTERPART_FOLDER` | Backend, Docker Compose | Cases tab: switch it on, your names and mail addresses, optional subfolder. See [docs/counterpart.md](docs/counterpart.md) |
+| `QUANTA_INBOX_PATH` | Docker Compose | Host folder for imported mail and letters added in the browser (default `./resources/inbox`). Back it up |
+| `QUANTA_MAIL_HOST`, `QUANTA_MAIL_USER`, `QUANTA_MAIL_PASSWORD`, … | Backend, Docker Compose | Read-only mail import over IMAP, off until all three are set. See [docs/mail.md](docs/mail.md) |
 | `QUANTA_LOG_LLM_TRAFFIC` | Docker Compose | `true` logs every LLM request/response (default `false`; vision requests contain base64 page images). Outside Docker set `quarkus.langchain4j.log-requests` / `log-responses` |
 
 All other configuration (DB connection, Ollama URL, model names) is handled via `docker-compose.*.yml` overlays or `backend/src/main/resources/application.properties`.
@@ -347,6 +349,10 @@ cases and collects who has to do what by when, each entry with the passage that 
 until you confirm it. From there you can write a reminder that quotes their own words, log calls, subscribe to the
 deadlines in your calendar, and print the whole record. Off by default; setup, method and limits are in
 [docs/counterpart.md](docs/counterpart.md).
+
+It imports mail from your mailbox (read-only) and takes letters you photograph or drop on the page
+([docs/mail.md](docs/mail.md)), answers questions about a case with proof, finds questions nobody answered, and shows which
+organisations keep their word.
 
 ## 🚨 Troubleshooting
 

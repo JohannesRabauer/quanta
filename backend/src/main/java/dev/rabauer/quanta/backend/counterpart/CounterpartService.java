@@ -19,6 +19,7 @@ import dev.rabauer.quanta.backend.counterpart.CounterpartViews.StatusView;
 import dev.rabauer.quanta.backend.extraction.Extraction;
 import dev.rabauer.quanta.backend.extraction.ExtractionRepository;
 import dev.rabauer.quanta.backend.extraction.ExtractionRunFinished;
+import dev.rabauer.quanta.backend.inbox.Inbox;
 import dev.rabauer.quanta.backend.services.Chunker;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,6 +44,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -58,12 +60,16 @@ public class CounterpartService {
     private static final Logger LOG = Logger.getLogger(CounterpartService.class);
 
     /** Bump when prompt or checks change: every document is analysed again (the user's decisions are kept). */
-    static final int ANALYSIS_VERSION = 2;
+    static final int ANALYSIS_VERSION = 3;
 
     /** After this many failures in a row the model is probably down; the rest waits for the next run. */
     static final int MAX_FAILURES_IN_A_ROW = 3;
 
     private static final int MAX_REFERENCES = 5;
+
+    private static final Pattern READER_RECEIVES = Pattern.compile(
+            "\\b(?:Sie|du) (?:erhalten|erhältst|bekommen|bekommst)\\b|\\b(?:erhalten|erhältst|bekommen|bekommst) (?:Sie|du)\\b"
+                    + "|\\byou(?:['’]ll| will| are going to)? (?:receive|get)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private static final int MAX_JUDGED_SENTENCES = 4;
 
@@ -79,6 +85,9 @@ public class CounterpartService {
     @Inject
     CounterpartAnalyst analyst;
 
+    @Inject
+    Inbox inbox;
+
     /** Self reference (client proxy) so that background runs go through @ActivateRequestContext. */
     @Inject
     CounterpartService self;
@@ -90,7 +99,7 @@ public class CounterpartService {
     @ConfigProperty(name = "quanta.counterpart.me")
     Optional<List<String>> me;
 
-    /** Only documents below this subfolder of the watched folder; all documents if not set. */
+    /** Only documents below this subfolder of the watched folder, and the inbox; all documents if not set. */
     @ConfigProperty(name = "quanta.counterpart.folder")
     Optional<String> folder;
 
@@ -215,6 +224,9 @@ public class CounterpartService {
     }
 
     private boolean inScope(String path) {
+        if (inbox.root().filter(r -> Path.of(path).startsWith(r)).isPresent()) {
+            return true;
+        }
         return folder.map(String::strip).filter(f -> !f.isEmpty())
                 .map(f -> Path.of(path).startsWith(Path.of(root).resolve(f).normalize()))
                 .orElse(true);
@@ -309,7 +321,8 @@ public class CounterpartService {
             }
             String quote = text.substring(span.get().start(), span.get().end());
             String action = clean(j.action());
-            all.add(new NewObligation(side(Actor.valueOf(j.actor().name()), a.writtenByMe()), action == null ? quote : action,
+            Actor actor = actor(Actor.valueOf(j.actor().name()), quote);
+            all.add(new NewObligation(side(actor, a.writtenByMe()), actor != Actor.valueOf(j.actor().name()) ? received(quote) : action == null ? quote : action,
                     f.due().date(), quote, f.due().calculated(), Money.in(quote).orElse(null)));
         }
         return a.withObligations(all);
@@ -375,7 +388,8 @@ public class CounterpartService {
             }
             String quote = text.substring(span.get().start(), span.get().end());
             String action = clean(o.action());
-            obligations.add(new NewObligation(side(o.actor(), byMe), action == null ? quote : action, due.get().date(), quote,
+            Actor actor = actor(o.actor(), quote);
+            obligations.add(new NewObligation(side(actor, byMe), actor != o.actor() ? received(quote) : action == null ? quote : action, due.get().date(), quote,
                     due.get().calculated(), Money.in(quote).orElse(null)));
         }
         List<String> references = Stream.concat(
@@ -384,6 +398,22 @@ public class CounterpartService {
                 .filter(r -> FileNumbers.namesAMatter(text, r)).distinct().limit(MAX_REFERENCES).toList();
         return new Analysed(path, textSha256, ANALYSIS_VERSION, date, byMe, clean(sorting.matter()), references,
                 target(sorting, text, !obligations.isEmpty(), candidates), obligations);
+    }
+
+    /**
+     * "You will receive 900 euros by 30 November" is a promise of the writer, but models take the reader for the one who
+     * has to act. Their short description is written from the wrong side then; {@link #received} replaces it.
+     */
+    static Actor actor(Actor proposed, String quote) {
+        return proposed == Actor.READER && READER_RECEIVES.matcher(quote).find() ? Actor.WRITER : proposed;
+    }
+
+    /** What the reader is promised: "die volle Kaution" from "Sie erhalten die volle Kaution bis zum 15. Oktober". */
+    static String received(String quote) {
+        Matcher m = READER_RECEIVES.matcher(quote);
+        String thing = m.find() ? clean(quote.substring(m.end()).replaceFirst("(?iU)[\\s,]*\\b(?:bis|spätestens|innerhalb|binnen|am|by|until|within|on)\\b(?s:.*)$", "")
+                .replaceFirst("[.!\\s]+$", "")) : null;
+        return thing == null || thing.length() < 4 ? quote : thing;
     }
 
     static Side side(Actor actor, boolean writtenByMe) {

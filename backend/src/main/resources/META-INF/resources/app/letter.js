@@ -60,6 +60,31 @@ const TEXTS = {
   },
 };
 
+const REQUEST = {
+  en: {
+    subject: 'Request for access to my personal data (Article 15 GDPR)',
+    body: (references, due) => ['Dear Sir or Madam,',
+      `please tell me whether you process personal data about me${references ? ` (your reference: ${references})` : ''}. If you do, I ask for access to this data under Article 15 GDPR and for the information listed there, in particular:`,
+      '- the purposes of the processing and the categories of data\n- the recipients to whom my data has been or will be disclosed\n- how long it will be stored, or how that is decided\n- where the data comes from, if not from me\n- whether there is automated decision-making, including profiling, and the logic involved',
+      'Please also send me a copy of the data under Article 15(3) GDPR, including internal notes about me and recorded correspondence.',
+      `Article 12(3) GDPR gives you one month from receipt to answer. I have noted ${due} for this.`],
+  },
+  de: {
+    subject: 'Auskunft über meine personenbezogenen Daten (Art. 15 DSGVO)',
+    body: (references, due) => ['Sehr geehrte Damen und Herren,',
+      `bitte teilen Sie mir mit, ob Sie personenbezogene Daten über mich verarbeiten${references ? ` (Ihr Zeichen: ${references})` : ''}. Falls ja, bitte ich um Auskunft über diese Daten nach Art. 15 DSGVO und um die dort genannten Informationen, insbesondere:`,
+      '- die Verarbeitungszwecke und die Kategorien der Daten\n- die Empfänger, denen meine Daten offengelegt wurden oder noch werden\n- die Dauer der Speicherung oder die Kriterien dafür\n- die Herkunft der Daten, soweit sie nicht von mir stammen\n- ob es eine automatisierte Entscheidungsfindung einschließlich Profiling gibt, und die Logik dahinter',
+      'Bitte senden Sie mir außerdem eine Kopie der Daten nach Art. 15 Abs. 3 DSGVO, einschließlich interner Vermerke über mich und gespeicherter Korrespondenz.',
+      `Für die Antwort haben Sie nach Art. 12 Abs. 3 DSGVO einen Monat ab Eingang Zeit. Ich habe mir dafür den ${due} vorgemerkt.`],
+  },
+};
+
+/** Asks an organisation what it has stored about the user. */
+export function composeDataRequest({ language, due, me, references = [] }) {
+  const t = REQUEST[language];
+  return { subject: t.subject, body: [...t.body(references.join(', '), longDate(due, language)), `${TEXTS[language].bye}\n${me || ''}`.trim()].join('\n\n') };
+}
+
 /**
  * @param items obligations of the other side: action, due, quote, documentDate, days (late, negative if not yet due),
  *              byMe (whether the quote is from the user's own letter)

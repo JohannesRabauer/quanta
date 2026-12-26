@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.services;
 
 import dev.rabauer.quanta.backend.extraction.ExtractionRunFinished;
 import dev.rabauer.quanta.backend.extraction.ExtractionService;
+import dev.rabauer.quanta.backend.inbox.MailImportService;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -11,7 +12,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * Pipeline scheduler: extract, then index. Every tick runs the extraction stage (if enabled); indexing
+ * Pipeline scheduler: fetch mail, extract, then index. Every tick runs the extraction stage (if enabled); indexing
  * is triggered by the {@link ExtractionRunFinished} event that every completed extraction run fires, so
  * it also follows a manual {@code POST /extraction/run} and never runs twice for one extraction run.
  * Only if extraction is disabled does the tick run indexing directly.
@@ -27,6 +28,9 @@ public class FileWatcherService {
     @Inject
     IndexingService indexingService;
 
+    @Inject
+    MailImportService mailImport;
+
     @ConfigProperty(name = "quanta.indexing.enabled", defaultValue = "true")
     boolean indexingEnabled;
 
@@ -39,6 +43,7 @@ public class FileWatcherService {
 
     @Scheduled(every = "${quanta.scan.every:600s}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void tick() {
+        mailImport.run();
         if (extractionService.isEnabled()) {
             // Fires ExtractionRunFinished synchronously, whose observer runs the indexing stage.
             extractionService.run();

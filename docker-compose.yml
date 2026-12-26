@@ -45,6 +45,17 @@ services:
       - QUANTA_COUNTERPART_ENABLED=${QUANTA_COUNTERPART_ENABLED:-false}
       - QUANTA_COUNTERPART_ME=${QUANTA_COUNTERPART_ME:-}
       - QUANTA_COUNTERPART_FOLDER=${QUANTA_COUNTERPART_FOLDER:-}
+      # Inbox: imported mail and letters added in the browser, see docs/mail.md
+      - QUANTA_INBOX_PATH=/app/inbox
+      # Mail import (read-only): on as soon as host, user and password are set in .env
+      - QUANTA_MAIL_HOST=${QUANTA_MAIL_HOST:-}
+      - QUANTA_MAIL_PORT=${QUANTA_MAIL_PORT:-}
+      - QUANTA_MAIL_SECURITY=${QUANTA_MAIL_SECURITY:-TLS}
+      - QUANTA_MAIL_USER=${QUANTA_MAIL_USER:-}
+      - QUANTA_MAIL_PASSWORD=${QUANTA_MAIL_PASSWORD:-}
+      - QUANTA_MAIL_FOLDERS=${QUANTA_MAIL_FOLDERS:-}
+      - QUANTA_MAIL_FIRST_DAYS=${QUANTA_MAIL_FIRST_DAYS:-90}
+      - QUANTA_MAIL_SKIP_NEWSLETTERS=${QUANTA_MAIL_SKIP_NEWSLETTERS:-true}
     ports:
       - "${QUANTA_BIND_ADDRESS:-127.0.0.1}:${QUANTA_HTTP_PORT:-8080}:8080"
     healthcheck:
@@ -60,3 +71,5 @@ services:
       # Extracted .quanta.txt files (mirror of the documents folder structure).
       # The backend runs as uid 1000; on a Linux host this folder must be writable by it.
       - ${QUANTA_EXTRACTED_PATH:-./resources/extracted}:/app/extracted
+      # The only documents Quanta writes itself: imported mail and added letters. Back this folder up.
+      - ${QUANTA_INBOX_PATH:-./resources/inbox}:/app/inbox

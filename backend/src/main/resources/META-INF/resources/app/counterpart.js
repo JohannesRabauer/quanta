@@ -1,9 +1,13 @@
 // Counterpart: cases, timelines, and who owes what by when. Rendered with the helpers of app.js; like there, all
 // document content is inserted as text nodes, never as markup.
-import { composeLetter, guessLanguage, longDate } from './letter.js';
+import { composeDataRequest, composeLetter, guessLanguage, longDate } from './letter.js';
+import { newsSince, silentCases, trackRecords } from './insights.js';
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
 const DAY = 86400000;
+const READABLE = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.eml,.msg,.txt,.doc,.docx,.odt,.rtf';
+const SEEN_KEY = 'quanta-cases-seen';
+const IDEAS = ['What did they promise?', 'What is still open?', 'What reasons did they give?'];
 const NOTE_KINDS = { CALL: ['phone', 'Phone call'], NOTE: ['note', 'Note'], LETTER: ['send', 'You sent a letter'] };
 
 const localDay = (iso) => new Date(`${iso}T00:00:00`);
@@ -83,6 +87,9 @@ export function placeOnAxis(obligations, until = daysUntil, labelWidth = 19) {
 export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate, fileName, fileIcon, toast, copy, state, navigate }) {
   let status = null;
   let overview = null;
+  let history = null;
+  let inbox = null; // whether letters can be added here, and the mailbox
+  let insight = null; // { caseId, question, busy, answer, check, error }: what the model was asked about the open case
   let detail = null;
   let source = null; // { path, text, highlights, error }
   let justOpened = false; // a new source is scrolled into view once, on narrow screens
@@ -115,10 +122,12 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
       const results = await Promise.all([
         api('/counterpart/status'),
         api('/counterpart/overview'),
+        api('/counterpart/history'),
+        api('/inbox/status'),
         state.caseId ? api(`/counterpart/cases/${enc(state.caseId)}`) : null,
       ]);
       if (mine !== seq) return;
-      [status, overview, detail] = results;
+      [status, overview, history, inbox, detail] = results;
       error = null;
     } catch (e) {
       if (mine !== seq) return;
@@ -139,7 +148,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
       let next = null;
       try { next = document.hidden ? null : await api('/counterpart/status'); } catch { /* shown on the next action */ }
       if (mine !== seq || !visible()) return;
-      const changed = next && status && (next.running !== status.running || next.done !== status.done || next.finishedAt !== status.finishedAt);
+      const changed = next && status && (next.enabled !== status.enabled || next.running !== status.running || next.done !== status.done || next.finishedAt !== status.finishedAt);
       const busy = state.act || document.querySelector('dialog[open]') || ['SELECT', 'INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
       if (changed && !busy) load();
       else schedule();
@@ -400,14 +409,166 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
 
   function runLine() {
     const last = status.lastResult;
-    const text = status.running ? `Reading document ${Math.min(status.done + 1, status.total)} of ${status.total}`
+    const mailProblem = inbox.mail.lastResult && inbox.mail.lastResult.error;
+    const text = mailProblem ? `Mail import: ${mailProblem}` : status.running ? `Reading document ${Math.min(status.done + 1, status.total)} of ${status.total}`
       : last && last.failed ? `${plural(last.failed, 'document')} could not be read and will be tried again`
         : status.finishedAt ? `Up to date, checked ${fmtDate(status.finishedAt, true)}` : 'New mail is sorted after every scan';
     return h('div', { class: 'case-run' },
       status.running ? h('progress', { max: status.total, value: status.done, 'aria-label': 'Documents read' }) : null,
       h('span', { class: 'small muted', role: 'status', text }),
       button(status.running ? 'Sorting…' : 'Sort new mail', status.running ? 'loader' : 'refresh', () => change(() => send('POST', '/counterpart/run')), 'btn-ghost', { disabled: status.running }),
+      inbox.uploads ? addLetters() : null,
+      inbox.mail.configured ? button(inbox.mail.running ? 'Fetching mail…' : 'Fetch mail', inbox.mail.running ? 'loader' : 'mail', fetchMail, 'btn-ghost', { disabled: inbox.mail.running }) : null,
       h('a', { class: 'btn btn-sm btn-ghost', href: '/counterpart/calendar.ics', download: 'counterpart.ics', title: 'Confirmed deadlines as a calendar file. The same address works as a calendar subscription.' }, icon('calendar', 'icon-sm'), 'Calendar'));
+  }
+
+  // ---------------------------------------------------------------- getting letters in
+
+  function addLetters() {
+    const input = h('input', { type: 'file', multiple: true, accept: READABLE, class: 'visually-hidden', tabindex: '-1', 'aria-hidden': 'true', onchange: () => upload([...input.files]) });
+    return [input, button('Add letters', 'plus', () => input.click(), 'btn-ghost', { title: 'Photos, scans, PDFs or saved mails. You can also drop files on this page.' })];
+  }
+
+  async function upload(files) {
+    let saved = 0;
+    for (const file of files) {
+      try {
+        await api(`/inbox/files?name=${enc(file.name)}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+        saved++;
+      } catch (e) { toast(`${file.name}: ${e.message}`, true); }
+    }
+    if (!saved) return;
+    try { await api('/extraction/run', { method: 'POST' }); } catch (e) { if (e.status !== 409) toast(e.message, true); }
+    toast(`${plural(saved, 'file')} added. Reading takes a moment.`);
+    load();
+  }
+
+  async function fetchMail() {
+    try { await api('/inbox/mail', { method: 'POST' }); toast('Fetching mail'); } catch (e) { toast(e.message, true); }
+    load();
+  }
+
+  const acceptsFiles = (e) => visible() && inbox && inbox.uploads && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  document.addEventListener('dragover', (e) => {
+    if (!acceptsFiles(e)) return;
+    e.preventDefault();
+    $('view-cases').dataset.drop = 'true';
+  });
+  document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) delete $('view-cases').dataset.drop; });
+  document.addEventListener('drop', (e) => {
+    delete $('view-cases').dataset.drop;
+    if (!acceptsFiles(e)) return;
+    e.preventDefault();
+    upload([...e.dataTransfer.files]);
+  });
+
+  // ---------------------------------------------------------------- what has changed, and who keeps their word
+
+  function seenUntil() {
+    let seen = null;
+    try {
+      seen = localStorage.getItem(SEEN_KEY);
+      if (!seen) localStorage.setItem(SEEN_KEY, new Date().toISOString());
+    } catch { /* private window: nothing counts as new */ }
+    return seen || new Date().toISOString();
+  }
+
+  /** Things no deadline points to: letters that came in, and cases where nobody answers. */
+  function worthALook() {
+    const news = newsSince(history, seenUntil());
+    const silent = silentCases(history, isoDay(today()));
+    if (!news.length && !silent.length) return null;
+    const line = (c, name, title, note) => h('li', {}, h('button', { type: 'button', class: 'look', onclick: () => goCase(c.id) },
+      icon(name), h('span', {}, h('strong', { text: title }), h('span', { class: 'muted', text: note }))));
+    return h('section', { 'aria-labelledby': 'l-look' },
+      h('div', { class: 'case-heading' }, h('h2', { id: 'l-look', text: 'Worth a look' }),
+        news.length ? button('Mark as read', 'check', () => { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch { /* nothing to remember */ } render(); }, 'btn-ghost') : null),
+      h('ul', { class: 'looks' },
+        news.slice(0, 6).map((n) => line(n.case, 'mail', `${plural(n.count, 'new letter')} from ${n.case.organisation}`, n.case.title)),
+        silent.slice(0, 6).map((s) => line(s.case, 'message', `No answer from ${s.case.organisation} for ${plural(s.days, 'day')}`, `You wrote last: ${s.case.title}`))));
+  }
+
+  function orgsPage() {
+    const records = trackRecords(history, isoDay(today()));
+    const figure = (value, label, tone) => h('div', { class: 'figure', 'data-tone': tone }, h('strong', { text: value }), h('span', { class: 'small muted', text: label }));
+    return h('section', { class: 'orgs', 'aria-labelledby': 'l-orgs' },
+      h('div', {}, h('h2', { id: 'l-orgs', text: 'Who keeps their word?' }),
+        h('p', { class: 'muted', text: 'Counted from deadlines you confirmed and from the dates of the letters. Nothing here is an opinion of the AI.' })),
+      h('ul', { class: 'org-list' }, records.map((r) => h('li', { class: 'org' },
+        h('div', { class: 'org-name' }, h('span', { class: 'monogram', 'aria-hidden': 'true', text: monogram(r.name) }),
+          h('div', {}, h('h3', { text: r.name }), h('p', { class: 'small' }, r.cases.map((c, i) => [i ? ', ' : '', h('button', { type: 'button', class: 'link-btn', onclick: () => goCase(c.id) }, c.title)])))),
+        r.dates ? h('div', { class: 'org-bar' },
+          h('div', { class: 'org-dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(r.dates, 20) }, (_, i) => h('i', { 'data-kept': String(i < Math.round((r.kept / r.dates) * Math.min(r.dates, 20))) }))),
+          figure(`${r.kept} of ${r.dates}`, 'dates kept', r.kept === r.dates ? 'ok' : 'late')) : h('p', { class: 'small muted', text: 'No date has passed yet' }),
+        figure(r.delay == null ? '–' : plural(r.delay, 'day'), 'typical delay'),
+        figure(r.reply == null ? '–' : r.reply === 0 ? 'same day' : plural(r.reply, 'day'), 'typical time to reply')))));
+  }
+
+  // ---------------------------------------------------------------- asking about one case
+
+  async function consult(patch, call) {
+    const caseId = detail.summary.id;
+    insight = { caseId, question: '', ...(insight && insight.caseId === caseId ? insight : {}), error: null, ...patch };
+    const mine = insight;
+    render();
+    try {
+      Object.assign(mine, await call());
+    } catch (e) {
+      mine.error = e.message;
+    }
+    mine.busy = null;
+    if (insight === mine && detail && detail.summary.id === caseId && visible()) {
+      render();
+      $('insight-result')?.focus({ preventScroll: true });
+    }
+  }
+  const askCase = (question) => consult({ question, busy: 'ask', answer: null }, async () => ({ answer: await send('POST', `/counterpart/cases/${detail.summary.id}/ask`, { question }) }));
+  const checkCase = () => consult({ busy: 'check', check: null }, async () => ({ check: await api(`/counterpart/cases/${detail.summary.id}/check`, { method: 'POST' }) }));
+
+  /** Words from the record with who said them and when; opens the document. */
+  function passage(p) {
+    const who = p.path ? (p.mine ? 'You' : detail.summary.organisation) : 'Your note';
+    return h('div', { class: 'passage' },
+      p.path ? h('button', { type: 'button', class: 'quote', title: 'Open the document', onclick: () => goCase(detail.summary.id, { doc: p.path }) }, h('span', { text: p.quote }))
+        : h('blockquote', { class: 'quote-text' }, h('span', { text: p.quote })),
+      h('p', { class: 'small muted', text: `${who}, ${day(p.date)}` }));
+  }
+
+  function answerView(a) {
+    return h('div', { class: 'insight-block' }, h('h3', { text: a.question }),
+      a.points.length ? h('ol', { class: 'points' }, a.points.map((p) => h('li', {}, h('p', { text: p.statement }), passage(p.source))))
+        : h('p', { text: 'The record does not answer this. Nothing in the letters or notes could be shown as proof.' }),
+      a.leftOut ? h('p', { class: 'small muted', text: `${plural(a.leftOut, 'letter')} did not fit into the question and ${a.leftOut === 1 ? 'was' : 'were'} not read.` }) : null);
+  }
+
+  function checkView(c) {
+    const open = c.questions.filter((q) => !q.answer);
+    const answered = c.questions.filter((q) => q.answer);
+    return h('div', { class: 'insight-block' },
+      h('h3', { text: open.length ? `${plural(open.length, 'question')} without an answer` : c.questions.length ? 'All your questions were answered' : 'You asked no questions in your letters' }),
+      open.length ? h('ul', { class: 'points' }, open.map((q) => h('li', {}, passage(q.question),
+        q.unsure ? h('p', { class: 'small', text: 'There may be an answer, but the passage could not be shown. Please check.' }) : null))) : null,
+      answered.length ? h('details', {}, h('summary', { text: plural(answered.length, 'answered question') }), h('ul', { class: 'points' }, answered.map((q) => h('li', {}, passage(q.question), passage(q.answer))))) : null,
+      h('h3', { text: c.changes.length ? 'This does not fit together' : 'No contradictions found in what they wrote' }),
+      c.changes.map((x) => h('div', { class: 'change' }, h('p', { class: 'change-topic', text: x.topic }), h('div', { class: 'change-sides' }, passage(x.earlier), passage(x.later)))),
+      h('p', { class: 'small muted', text: 'Found by the AI model, so it can miss things. The quotes are checked against the documents.' }));
+  }
+
+  function insightPanel() {
+    const own = insight && insight.caseId === detail.summary.id ? insight : null;
+    const busy = Boolean(own && own.busy);
+    const input = h('input', { type: 'text', id: 'case-question', maxlength: '500', placeholder: 'What did they say about…?', value: own ? own.question : '', autocomplete: 'off' });
+    return h('section', { class: 'insight', 'aria-label': 'Ask about this case' },
+      h('form', { onsubmit: (e) => { e.preventDefault(); if (input.value.trim() && !busy) askCase(input.value.trim()); } },
+        h('label', { for: 'case-question', text: 'Ask about this case' }),
+        h('div', { class: 'insight-row' }, input,
+          h('button', { type: 'submit', class: 'btn', disabled: busy }, icon('message'), 'Ask'),
+          h('button', { type: 'button', class: 'btn', disabled: busy, onclick: checkCase, title: 'Looks for questions they never answered and for statements that contradict each other' }, icon('search'), 'Find gaps'))),
+      own ? null : h('div', { class: 'ideas' }, IDEAS.map((q) => h('button', { type: 'button', class: 'idea', onclick: () => askCase(q) }, q))),
+      own ? h('div', { id: 'insight-result', tabindex: '-1', 'aria-live': 'polite' },
+        busy ? h('p', { class: 'muted insight-busy' }, icon('loader', 'icon-sm'), own.busy === 'ask' ? 'Reading the record…' : 'Comparing the letters. This can take a minute…') : null,
+        own.error ? h('p', { class: 'field-error', role: 'alert', text: own.error }) : null,
+        own.answer ? answerView(own.answer) : null, own.check ? checkView(own.check) : null) : null);
   }
 
   /** One sentence that says where things stand, and the one thing to do about it. */
@@ -474,7 +635,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
     if (!overview.cases.length && !overview.unsorted.length) {
       return [runLine(), h('div', { class: 'state' }, h('div', { class: 'state-icon' }, icon('briefcase', 'icon-lg')),
         h('h2', { text: status.running ? 'Reading your mail' : 'No mail yet' }),
-        h('p', { text: status.running ? 'The first cases appear in a moment.' : 'Save letters, mails (.eml, .msg) or call notes in the watched folder. They are sorted after the next scan.' }))];
+        h('p', { text: status.running ? 'The first cases appear in a moment.' : inbox.uploads ? 'Drop letters, photos or saved mails on this page, or save them in the watched folder.' : 'Save letters, mails (.eml, .msg) or call notes in the watched folder. They are sorted after the next scan.' }))];
     }
     const groups = groupObligations(overview.obligations);
     const wanted = filter.trim().toLowerCase();
@@ -485,13 +646,14 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
     const fill = () => mount(list, openCases.filter(fits).map(caseRow), openCases.some(fits) ? null : h('li', { class: 'muted', text: wanted ? 'No case matches.' : 'No open cases.' }));
     fill();
     return [
-      runLine(), verdict(groups), axis(groups),
+      runLine(), verdict(groups), axis(groups), worthALook(),
       h('div', { class: 'ledger' },
         column('l-them', 'They owe you', groups.them, 'Nobody has a date to keep.', 'THEM'),
         column('l-me', 'You owe them', groups.me, 'You have no open deadlines.', 'ME')),
       h('section', { 'aria-labelledby': 'l-cases' },
         h('div', { class: 'case-heading' }, h('h2', { id: 'l-cases', text: 'Cases' }),
-          openCases.length > 5 ? h('input', { type: 'search', placeholder: 'Find a case', 'aria-label': 'Find a case', value: filter, oninput: (e) => { filter = e.target.value; const wantedNow = filter.trim().toLowerCase(); mount(list, openCases.filter((c) => `${c.organisation} ${c.title}`.toLowerCase().includes(wantedNow)).map(caseRow)); if (!list.children.length) list.append(h('li', { class: 'muted', text: 'No case matches.' })); } }) : null),
+          h('div', { class: 'case-heading-tools' }, button('Who keeps their word?', 'layers', () => go({ act: 'orgs' }), 'btn-ghost'),
+          openCases.length > 5 ? h('input', { type: 'search', placeholder: 'Find a case', 'aria-label': 'Find a case', value: filter, oninput: (e) => { filter = e.target.value; const wantedNow = filter.trim().toLowerCase(); mount(list, openCases.filter((c) => `${c.organisation} ${c.title}`.toLowerCase().includes(wantedNow)).map(caseRow)); if (!list.children.length) list.append(h('li', { class: 'muted', text: 'No case matches.' })); } }) : null)),
         list,
         closed.length ? h('details', {}, h('summary', { text: plural(closed.length, 'closed case') }), h('ul', { class: 'case-list' }, closed.map(caseRow))) : null,
         overview.unsorted.length ? h('details', {}, h('summary', { text: `${plural(overview.unsorted.length, 'document')} without a case` }),
@@ -610,7 +772,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
     const more = (e) => {
       const value = e.target.value;
       e.target.value = '';
-      ({ rename: () => renameCase(c), merge: () => mergeCase(c), close: () => change(() => updateCase(c, { closed: !c.closed }), c.closed ? 'Case reopened' : 'Case closed', () => updateCase(c, {})) })[value]?.();
+      ({ rename: () => renameCase(c), merge: () => mergeCase(c), request: () => goCase(c.id, { act: 'request' }), close: () => change(() => updateCase(c, { closed: !c.closed }), c.closed ? 'Case reopened' : 'Case closed', () => updateCase(c, {})) })[value]?.();
     };
     return h('header', { class: 'case-head' },
       h('div', { class: 'case-head-title' }, h('span', { class: 'monogram large', 'aria-hidden': 'true', text: monogram(c.organisation) }),
@@ -623,8 +785,9 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
         button('Log a call or note', 'phone', () => addNote(c)),
         button('Add a deadline', 'plus', () => addDuty(c)),
         button('Print the record', 'printer', () => goCase(c.id, { act: 'record' })),
+        h('a', { class: 'btn btn-sm', href: `/counterpart/cases/${c.id}/bundle.zip`, download: `${c.organisation} ${c.title}.zip`, title: 'All originals in order, with an index and checksums' }, icon('briefcase', 'icon-sm'), 'Download all'),
         h('select', { class: 'select select-sm', 'aria-label': 'More for this case', onchange: more }, h('option', { value: '' }, 'More…'),
-          h('option', { value: 'rename' }, 'Rename'), overview.cases.length > 1 ? h('option', { value: 'merge' }, 'Join with another case') : null,
+          h('option', { value: 'rename' }, 'Rename'), h('option', { value: 'request' }, 'Ask what they have stored about you'), overview.cases.length > 1 ? h('option', { value: 'merge' }, 'Join with another case') : null,
           h('option', { value: 'close' }, c.closed ? 'Reopen the case' : 'Close the case'))));
   }
 
@@ -632,7 +795,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
     const duties = detail.obligations.filter((o) => o.status !== 'DISMISSED');
     const own = duties.filter((o) => !o.path);
     return [
-      caseHead(),
+      caseHead(), insightPanel(),
       own.length ? h('section', { class: 'own-duties', 'aria-label': 'Deadlines you added' }, h('h3', { text: 'Deadlines you added' }), h('ul', { class: 'entry-duties' }, own.map(duty))) : null,
       h('ol', { class: 'timeline' }, chronology().map((x) => (x.note ? noteEntry(x.note) : entry(x.document, duties.filter((o) => o.path === x.document.path))))),
     ];
@@ -712,14 +875,58 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
         h('div', { class: 'field' }, h('span', { class: 'label', text: 'Language' }), radio('language', [['en', 'English'], ['de', 'Deutsch']])),
         h('div', { class: 'field' }, h('label', { for: 'letter-due', text: 'New deadline' }),
           h('input', { type: 'date', id: 'letter-due', value: letter.due, min: isoDay(today()), onchange: (e) => { if (e.target.value) set({ due: e.target.value }, () => { e.target.value = letter.due; }); } }))),
-      h('section', { class: 'letter-sheet', 'aria-label': 'Letter' },
-        h('div', { class: 'field' }, h('label', { for: 'letter-subject', text: 'Subject' }), subject),
-        h('div', { class: 'field' }, h('label', { for: 'letter-text', text: 'Letter' }), text),
-        h('div', { class: 'letter-actions' },
-          h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { window.location.href = `mailto:${enc(detail.contact || '')}?subject=${enc(subject.value)}&body=${enc(text.value.replace(/\n/g, '\r\n'))}`; } }, icon('mail'), 'Open in your mail program'),
-          h('button', { type: 'button', class: 'btn', onclick: () => copy(`${subject.value}\n\n${text.value}`, 'Letter copied') }, icon('copy'), 'Copy'),
-          h('button', { type: 'button', class: 'btn', onclick: sent }, icon('check'), 'I have sent it')),
-        h('p', { class: 'small muted', text: '“I have sent it” keeps the letter in the record and moves the deadline to the new date. Quanta itself sends nothing.' })));
+      letterSheet(subject, text, sent, '“I have sent it” keeps the letter in the record and moves the deadline to the new date. Quanta itself sends nothing.'));
+  }
+
+  function letterSheet(subject, text, sent, note) {
+    return h('section', { class: 'letter-sheet', 'aria-label': 'Letter' },
+      h('div', { class: 'field' }, h('label', { for: 'letter-subject', text: 'Subject' }), subject),
+      h('div', { class: 'field' }, h('label', { for: 'letter-text', text: 'Letter' }), text),
+      h('div', { class: 'letter-actions' },
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: () => { window.location.href = `mailto:${enc(detail.contact || '')}?subject=${enc(subject.value)}&body=${enc(text.value.replace(/\n/g, '\r\n'))}`; } }, icon('mail'), 'Open in your mail program'),
+        h('button', { type: 'button', class: 'btn', onclick: () => copy(`${subject.value}\n\n${text.value}`, 'Letter copied') }, icon('copy'), 'Copy'),
+        h('button', { type: 'button', class: 'btn', onclick: sent }, icon('check'), 'I have sent it')),
+      h('p', { class: 'small muted', text: note }));
+  }
+
+  // ---------------------------------------------------------------- what do they have on you
+
+  function requestPage() {
+    const c = detail.summary;
+    const references = [...new Set(detail.documents.flatMap((d) => d.references))];
+    const month = () => { const d = today(); const wanted = d.getMonth() + 1; d.setMonth(wanted); if (d.getMonth() !== wanted % 12) d.setDate(0); return isoDay(d); };
+    const settings = { language: guessLanguage(detail.documents.map((d) => d.matter || '').join(' ')), due: month() };
+    const subject = h('input', { type: 'text', id: 'letter-subject' });
+    const text = h('textarea', { id: 'letter-text', class: 'paper letter-text', rows: 22, spellcheck: 'false' });
+    let written = '';
+    const write = (patch = {}) => {
+      if (text.value !== written && !window.confirm('Write the letter again? Your own changes to the text will be lost.')) return false;
+      Object.assign(settings, patch);
+      const draft = composeDataRequest({ ...settings, me: status.me, references });
+      subject.value = draft.subject;
+      text.value = draft.body;
+      written = text.value;
+      return true;
+    };
+    write();
+    const sent = async () => {
+      const ok = await change(async () => {
+        await send('POST', `/counterpart/cases/${c.id}/notes`, { kind: 'LETTER', date: isoDay(today()), text: `${subject.value}\n\n${text.value}` });
+        await send('POST', `/counterpart/cases/${c.id}/obligations`, { side: 'THEM', status: 'CONFIRMED', due: settings.due,
+          action: settings.language === 'de' ? 'Auskunft nach Art. 15 DSGVO erteilen' : 'answer the data access request (Article 15 GDPR)' });
+      }, `Recorded. Their answer is due by ${day(settings.due)}.`);
+      if (ok) goCase(c.id);
+    };
+    return h('div', { class: 'letter' },
+      h('section', { class: 'letter-settings', 'aria-label': 'Settings' },
+        h('h2', { text: `What does ${c.organisation} have on you?` }),
+        h('p', { class: 'muted small', text: 'In the EU and the EEA, an organisation has to tell you on request what it has stored about you. This is a template, not legal advice.' }),
+        h('div', { class: 'field' }, h('span', { class: 'label', text: 'Language' }), h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Language' }, [['en', 'English'], ['de', 'Deutsch']].map(([value, label]) => [
+          h('input', { type: 'radio', name: 'language', id: `language-${value}`, value, checked: settings.language === value, onchange: () => { if (!write({ language: value })) $(`language-${settings.language}`).checked = true; } }),
+          h('label', { for: `language-${value}`, text: label })]))),
+        h('div', { class: 'field' }, h('label', { for: 'letter-due', text: 'Answer expected by' }),
+          h('input', { type: 'date', id: 'letter-due', value: settings.due, min: isoDay(today()), onchange: (e) => { if (!e.target.value || !write({ due: e.target.value })) e.target.value = settings.due; } }))),
+      letterSheet(subject, text, sent, '“I have sent it” keeps the letter in the record and adds the deadline. Quanta itself sends nothing.'));
   }
 
   // ---------------------------------------------------------------- the printable record
@@ -765,7 +972,7 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
           : h('button', { class: 'btn btn-primary', type: 'button', onclick: load }, icon('refresh'), 'Try again'))));
       return;
     }
-    if (!status || !overview || (state.caseId && !detail)) {
+    if (!status || !overview || !history || !inbox || (state.caseId && !detail)) {
       mount(body(), h('div', { class: 'skeleton', 'aria-hidden': 'true' }, h('div', { class: 'skeleton-row' }), h('div', { class: 'skeleton-row' })));
       return;
     }
@@ -773,11 +980,11 @@ export function createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate
     const back = state.caseId || state.act || state.doc
       ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm case-back', onclick: () => (inCase ? goCase(state.caseId) : go({})) }, icon('arrow-left', 'icon-sm'), inCase ? 'Back to the case' : 'All cases') : null;
     if (inCase) {
-      mount(body(), back, state.act === 'letter' ? letterPage() : recordPage());
+      mount(body(), back, state.act === 'letter' ? letterPage() : state.act === 'request' ? requestPage() : recordPage());
       return;
     }
     const pane = sourcePane();
-    const main = state.act === 'review' ? review() : state.caseId ? casePage() : state.doc ? null : home();
+    const main = state.act === 'review' ? review() : state.act === 'orgs' ? orgsPage() : state.caseId ? casePage() : state.doc ? null : home();
     mount(body(), back, h('div', { class: `case-layout${pane ? ' has-source' : ''}` }, h('div', { class: 'case-main' }, main), pane));
     if (pane && justOpened && state.act !== 'review' && window.matchMedia('(max-width: 959px)').matches) pane.scrollIntoView({ block: 'start' });
     justOpened = false;

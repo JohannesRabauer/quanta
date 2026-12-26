@@ -44,6 +44,19 @@ two rules were corrected because of it (closed "from ... to", "fell due on 17 Ju
 
     python score.py -v [unseen|holdout]
 
+## "Find gaps" (contradictions and unanswered questions)
+
+The first test gave up on contradictions. Now code checks both quotes, and a second question shows the model only these
+two sentences. One run of the Docker image on every case with at least two documents:
+
+| Set | Cases | Contradictions reported | Judged by reading them |
+|---|---|---|---|
+| first 35 | 8 | 4 | 2 of the 4 planted ones; the other 2 are broken promises (no technician came, refund not issued as said) |
+| `unseen` and `holdout` (none are planted) | 12 | 4 | bill differs from estimate, x-ray billed twice, equipment that did arrive after all; 1 false alarm |
+
+The last column is one reader's opinion, not an answer key. Unanswered questions are too rare in these sets to measure:
+3 were found, all judged correctly.
+
 ## Limits
 
 One run each; small, clean, invented data written by the same author as the prompts; printed letters only.

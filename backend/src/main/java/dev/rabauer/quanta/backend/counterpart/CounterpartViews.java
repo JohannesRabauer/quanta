@@ -50,6 +50,42 @@ public final class CounterpartViews {
                                  LocalDate firstDue, LocalDate documentDate) {
     }
 
+    /** Words proven to be in the record; {@code path} is null if they are from a note. */
+    public record Passage(String path, LocalDate date, boolean mine, String quote) {
+    }
+
+    public record AnswerPoint(String statement, Passage source) {
+    }
+
+    /** @param leftOut letters and notes that did not fit into the question to the model */
+    public record AnswerView(String question, List<AnswerPoint> points, int leftOut) {
+    }
+
+    /**
+     * @param answer the passage that answers it, or null
+     * @param unsure the model sees an answer but could not show where it is
+     */
+    public record QuestionView(Passage question, Passage answer, boolean unsure) {
+    }
+
+    public record ChangedStory(String topic, Passage earlier, Passage later) {
+    }
+
+    public record CaseCheckView(List<QuestionView> questions, List<ChangedStory> changes) {
+    }
+
+    /** Everything needed to work out how organisations behaved over time. */
+    public record HistoryView(List<CaseView> cases, List<EventView> events, List<ObligationView> obligations) {
+    }
+
+    /**
+     * Somebody wrote: a document, or a letter the user recorded as sent.
+     *
+     * @param seenAt when the document first turned up; null for a recorded letter
+     */
+    public record EventView(long caseId, LocalDate date, boolean mine, Instant seenAt) {
+    }
+
     /** The text of a document with the position of every quote in it (end exclusive), for click-to-source. */
     public record SourceView(String path, String text, List<Highlight> highlights) {
     }

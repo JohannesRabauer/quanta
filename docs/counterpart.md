@@ -13,12 +13,24 @@ Off by default. In `.env` (Docker) or as environment variables:
 | `QUANTA_COUNTERPART_ME=Mara Vogt,mara@vogt.example` | Your names and mail addresses. Required: they tell your own mail from everyone else's. The first entry is the name given to the model |
 | `QUANTA_COUNTERPART_FOLDER=mail` | Only this subfolder of your documents. Recommended: every document costs two or more model calls |
 
-E-mails are `.eml` or `.msg` files in the watched folder. For a phone call, save a short text file. E-mails that were
+Mail can be imported from your mailbox, and letters can be dropped on the page: [mail.md](mail.md). Both are always in
+scope, whatever `QUANTA_COUNTERPART_FOLDER` says. E-mails can also be `.eml` or `.msg` files in the watched folder. For a phone call, save a short text file. E-mails that were
 extracted before the sender, date and subject were kept have to be extracted again: delete their `.quanta.txt` files.
 
 ## What you can do
 
 - **Overview:** where things stand in one sentence, both sides on one time axis, and two lists: they owe you, you owe them.
+- **Worth a look:** letters that came in since you last marked them as read, and cases where you wrote last and nobody
+  has answered for two weeks.
+- **Who keeps their word?** For every organisation: dates kept, typical delay, typical time to reply. Pure arithmetic on
+  confirmed deadlines and letter dates; "Lindner GmbH" and "Hausverwaltung Lindner" count as different organisations.
+- **Ask about a case:** answers from the letters and notes of this case only, each point with the passage that proves it.
+  If nothing can be proven, it says so.
+- **Find gaps:** which of your questions they never answered, and where two of their statements do not fit together.
+- **What do they have on you?** A letter that asks an organisation for the data it has stored about you (Article 15
+  GDPR), from a template in German or English. "I have sent it" adds their deadline of one month.
+- **Download all:** the original files of a case in order as a ZIP, with an index of dates, deadlines, notes and
+  SHA-256 checksums, for a lawyer, a tenants' association or an ombudsman.
 - **Check suggestions** one by one next to the document. Keys: C correct, O correct but
   for the other side, D already done, E change, X ignore, S later.
 - **Case:** the correspondence as a two-sided timeline. A click on a quote shows it in the document. Log calls and
@@ -45,10 +57,18 @@ extracted before the sender, date and subject were kept have to be extracted aga
    not report, it is asked who has to act.
 5. `CounterpartAnalyst.compare`: a second look before a document with a new file number joins an existing case.
 
+6. "Sie erhalten 900 Euro bis …" is a promise of the writer, whatever the model says about who has to act.
+
+On request, never in the background (`CaseInsightService`, prompts in `CaseAssistant`): the record of a case goes to the
+model, and code looks up every quote it returns. Your questions are found by code (sentences ending in a question mark).
+A found answer and a found contradiction each get a second look at just the two sentences, because the model takes any
+sentence on the topic for an answer. A long case is cut to what fits: first what shares words with the question, then
+the newest.
+
 Everything found is a suggestion. It becomes a deadline only when you confirm it. Later runs never overwrite your
 decisions, and documents you worked with are kept when their file disappears.
 
-Tables: `counterpart_case`, `counterpart_document`, `counterpart_obligation`, `counterpart_note` (V3 and V4 migrations).
+Tables: `counterpart_case`, `counterpart_document`, `counterpart_obligation`, `counterpart_note` (V3 to V5 migrations).
 API: see `CounterpartResource`.
 
 The model is the named chat model `counterpart` (`quarkus.langchain4j.ollama.counterpart.chat-model.model-name`), by
@@ -61,5 +81,6 @@ default the one used for indexing. With the OpenAI profile, documents are sent t
   the others that carry the same file number.
 - For letters and notes the model decides who wrote them and is sometimes wrong; then the side of an obligation is
   wrong too. "Correct…" > "I wrote this" turns both around. E-mails are not affected.
-- No contradiction detection yet: the local 4B model reports far too many false ones (`experiments/counterpart`).
+- "Find gaps" misses things: in a test it found 2 of 4 planted contradictions (`experiments/counterpart`). Treat it as a
+  hint where to read again.
 - No accounts: like the rest of Quanta, anyone who can open the page sees everything. No legal advice.

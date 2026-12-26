@@ -66,6 +66,10 @@ public class ExtractionService {
     @ConfigProperty(name = "quanta.filesystem.path")
     String filesystemPathToWatch;
 
+    /** A second folder with sources (imported mail, added letters); see the inbox package. */
+    @ConfigProperty(name = "quanta.inbox.path")
+    Optional<String> inboxPath = Optional.empty();
+
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicInteger done = new AtomicInteger();
     private final AtomicInteger total = new AtomicInteger();
@@ -210,7 +214,7 @@ public class ExtractionService {
             LOG.warnf("Vision model unavailable: %s; %d files postponed to next run", run.visionUnavailable,
                     run.postponed);
         }
-        boolean deletionsSkipped = sync(run, candidates.size());
+        boolean deletionsSkipped = sync(run, candidates);
         return new RunSummary(run.extracted, run.unchanged, run.renamed, run.failed, run.conflicts, run.skipped,
                 run.deleted, run.orphans, run.postponed, Duration.between(start, Instant.now()), null, deletionsSkipped);
     }
@@ -281,13 +285,33 @@ public class ExtractionService {
                         + "during scans, but it should be moved outside", mirror, root);
             }
         }
-        return new OutputLocator(root, config.outputMode(), mirror);
+        return new OutputLocator(root, config.outputMode(), mirror, inbox(root, mirror));
+    }
+
+    /** The inbox if it has to be scanned separately; inside the watched folder it is found anyway. */
+    private Path inbox(Path root, Path mirror) {
+        Path inbox = inboxPath.map(String::strip).filter(p -> !p.isEmpty())
+                .map(p -> Paths.get(p).toAbsolutePath().normalize()).orElse(null);
+        if (inbox == null || inbox.startsWith(root)) {
+            return null;
+        }
+        if (root.startsWith(inbox) || (mirror != null && (mirror.startsWith(inbox) || inbox.startsWith(mirror)))) {
+            throw new IllegalStateException("quanta.inbox.path must not overlap with the watched folder or the mirror folder");
+        }
+        return inbox;
     }
 
     private List<Candidate> collectCandidates(OutputLocator locator) throws IOException {
-        Path root = locator.root();
-        Path mirror = locator.mirrorRoot();
         List<Candidate> candidates = new ArrayList<>();
+        for (Path root : locator.sourceRoots()) {
+            if (root.equals(locator.root()) || Files.isDirectory(root)) { // the inbox appears with its first file
+                collectCandidates(root, locator.mirrorRoot(), candidates);
+            }
+        }
+        return candidates;
+    }
+
+    private static void collectCandidates(Path root, Path mirror, List<Candidate> candidates) throws IOException {
         Files.walkFileTree(root, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
@@ -309,7 +333,6 @@ public class ExtractionService {
                 return FileVisitResult.CONTINUE;
             }
         });
-        return candidates;
     }
 
     // ---------------------------------------------------------------- per file
@@ -650,8 +673,13 @@ public class ExtractionService {
     }
 
     /** Returns true if the deletion guard tripped and all deletions were skipped. */
-    private boolean sync(Run run, int candidateCount) throws IOException {
+    private boolean sync(Run run, List<Candidate> candidates) throws IOException {
         List<ExtractionRef> refs = repository.listRefs();
+        // The emptiest folder that should hold files counts, so that a full inbox cannot hide an unmounted folder.
+        int candidateCount = run.locator.sourceRoots().stream()
+                .filter(root -> refs.stream().anyMatch(ref -> Path.of(ref.sourcePath()).startsWith(root)))
+                .mapToInt(root -> (int) candidates.stream().filter(c -> c.path().startsWith(root)).count())
+                .min().orElse(candidates.size());
         int vanished = 0;
         for (ExtractionRef ref : refs) {
             if (!Files.exists(Path.of(ref.sourcePath()))) {
@@ -679,13 +707,13 @@ public class ExtractionService {
             run.deleted++;
         }
 
-        Path base = run.locator.outputBase();
-        if (!Files.isDirectory(base)) {
-            return false;
-        }
-        List<Path> outputs;
-        try (Stream<Path> walk = Files.walk(base)) {
-            outputs = walk.filter(Files::isRegularFile).filter(ExtractionRules::isOutputFile).toList();
+        List<Path> outputs = new ArrayList<>();
+        for (Path base : run.locator.outputBases()) {
+            if (Files.isDirectory(base)) {
+                try (Stream<Path> walk = Files.walk(base)) {
+                    walk.filter(Files::isRegularFile).filter(ExtractionRules::isOutputFile).forEach(outputs::add);
+                }
+            }
         }
         for (Path output : outputs) {
             if (!Files.exists(run.locator.sourceFor(output)) && writer.deleteIfOurs(output)) {
@@ -693,7 +721,7 @@ public class ExtractionService {
                 run.orphans++;
             }
         }
-        if (run.locator.mirrorRoot() != null) {
+        if (run.locator.mirrorRoot() != null && Files.isDirectory(run.locator.mirrorRoot())) {
             removeEmptyDirectories(run.locator.mirrorRoot());
         }
         return false;

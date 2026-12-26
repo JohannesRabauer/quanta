@@ -26,7 +26,7 @@ class OutputLocatorTest {
         assertEquals(mirror.resolve("invoices/2024/scan.pdf.quanta.txt").toAbsolutePath().normalize(), output);
         assertEquals(source.toAbsolutePath().normalize(), locator.sourceFor(output));
         assertEquals("invoices/2024/scan.pdf", locator.relativeSource(source));
-        assertEquals(mirror.toAbsolutePath().normalize(), locator.outputBase());
+        assertEquals(java.util.List.of(mirror.toAbsolutePath().normalize()), locator.outputBases());
     }
 
     @Test
@@ -39,12 +39,26 @@ class OutputLocatorTest {
 
         assertEquals(root.resolve("a/b.jpeg.quanta.txt").toAbsolutePath().normalize(), output);
         assertEquals(source.toAbsolutePath().normalize(), locator.sourceFor(output));
-        assertEquals(root.toAbsolutePath().normalize(), locator.outputBase());
+        assertEquals(java.util.List.of(root.toAbsolutePath().normalize()), locator.outputBases());
         assertNull(locator.mirrorRoot());
     }
 
     @Test
     void mirrorModeRequiresMirrorPath() {
         assertThrows(IllegalArgumentException.class, () -> new OutputLocator(tmp, OutputMode.MIRROR, null));
+    }
+
+    @Test
+    void inboxOutsideTheWatchedFolderIsMirroredUnderItsOwnPrefix(@TempDir Path tmp) {
+        Path root = tmp.resolve("docs"), inbox = tmp.resolve("inbox"), mirror = tmp.resolve("text");
+        OutputLocator locator = new OutputLocator(root, OutputMode.MIRROR, mirror, inbox);
+        Path mail = inbox.resolve("mail/2026/a.eml");
+        Path output = locator.outputFor(mail);
+        assertEquals(mirror.resolve("quanta-inbox/mail/2026/a.eml.quanta.txt"), output);
+        assertEquals(mail, locator.sourceFor(output));
+        assertEquals("quanta-inbox/mail/2026/a.eml", locator.relativeSource(mail));
+        Path document = root.resolve("b.pdf");
+        assertEquals(document, locator.sourceFor(locator.outputFor(document)));
+        assertEquals(java.util.List.of(root, inbox), locator.sourceRoots());
     }
 }

@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.counterpart;
 
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.DocumentView;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.EventView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.NoteView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.ObligationView;
 import dev.rabauer.quanta.backend.extraction.ExtractionStatus;
@@ -165,7 +166,7 @@ public class CounterpartRepository {
         record.setReferenceNumbers(String.join("\n", a.references()));
         record.setSortedByUser(before != null && before.sortedByUser());
         record.setAnalysedAt(now);
-        dsl.insertInto(COUNTERPART_DOCUMENT).set(record)
+        dsl.insertInto(COUNTERPART_DOCUMENT).set(record).set(COUNTERPART_DOCUMENT.FIRST_SEEN_AT, now)
                 .onConflict(COUNTERPART_DOCUMENT.SOURCE_PATH).doUpdate().set(record)
                 .execute();
 
@@ -404,6 +405,27 @@ public class CounterpartRepository {
                 .fetch(r -> new DocumentView(r.value1(), r.value2(), r.value3(), r.value4(), r.value5(),
                         r.value6() == null || r.value6().isEmpty() ? List.of() : List.of(r.value6().split("\n")),
                         r.value7(), r.value8() != null));
+    }
+
+    /** Every dated letter in a case, oldest first; on one day the other side's come first. */
+    public List<EventView> letters() {
+        Field<Long> caseId = DSL.field(DSL.name("case_id"), Long.class);
+        Field<LocalDate> date = DSL.field(DSL.name("day"), LocalDate.class);
+        Field<Boolean> mine = DSL.field(DSL.name("mine"), Boolean.class);
+        return dsl.select(COUNTERPART_DOCUMENT.CASE_ID.as(caseId), COUNTERPART_DOCUMENT.DOCUMENT_DATE.as(date),
+                        COUNTERPART_DOCUMENT.WRITTEN_BY_ME.as(mine), COUNTERPART_DOCUMENT.FIRST_SEEN_AT)
+                .from(COUNTERPART_DOCUMENT)
+                .where(COUNTERPART_DOCUMENT.CASE_ID.isNotNull()).and(COUNTERPART_DOCUMENT.DOCUMENT_DATE.isNotNull())
+                .unionAll(dsl.select(COUNTERPART_NOTE.CASE_ID, COUNTERPART_NOTE.HAPPENED_ON, DSL.inline(true),
+                                DSL.inline(null, COUNTERPART_DOCUMENT.FIRST_SEEN_AT))
+                        .from(COUNTERPART_NOTE).where(COUNTERPART_NOTE.KIND.eq(NoteKind.LETTER)))
+                .orderBy(date, mine)
+                .fetch(Records.mapping(EventView::new));
+    }
+
+    /** Obligations with one of the statuses of all cases, closed ones included. */
+    public List<ObligationView> history(Collection<ObligationStatus> statuses) {
+        return obligations(COUNTERPART_OBLIGATION.STATUS.in(statuses).and(COUNTERPART_CASE.ID.isNotNull()));
     }
 
     /** Obligations with one of the statuses, earliest due date first; closing a case settles whatever was open in it. */

@@ -116,6 +116,11 @@ public class CounterpartDocument extends TableImpl<CounterpartDocumentRecord> {
      */
     public final TableField<CounterpartDocumentRecord, Boolean> AUTHOR_BY_USER = createField(DSL.name("author_by_user"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
+    /**
+     * The column <code>public.counterpart_document.first_seen_at</code>.
+     */
+    public final TableField<CounterpartDocumentRecord, Instant> FIRST_SEEN_AT = createField(DSL.name("first_seen_at"), SQLDataType.INSTANT.nullable(false), this, "");
+
     private CounterpartDocument(Name alias, Table<CounterpartDocumentRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

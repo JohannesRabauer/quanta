@@ -2,9 +2,12 @@ package dev.rabauer.quanta.backend.counterpart;
 
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Edit;
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Target;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.AnswerView;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseCheckView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseDetail;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.Highlight;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.HistoryView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.ObligationView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.Overview;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.SortedView;
@@ -25,13 +28,17 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
+import org.jboss.logging.Logger;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Cases, their documents, and who owes what by when. */
 @Path("/counterpart")
@@ -41,8 +48,14 @@ public class CounterpartResource {
 
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999.99");
 
+    private static final int MAX_QUESTION_CHARS = 500;
+    private static final Logger LOG = Logger.getLogger(CounterpartResource.class);
+
     @Inject
     CounterpartService service;
+
+    @Inject
+    CaseInsightService insights;
 
     @Inject
     CounterpartRepository repository;
@@ -63,6 +76,9 @@ public class CounterpartResource {
     }
 
     public record AuthorUpdate(Boolean writtenByMe) {
+    }
+
+    public record Question(String question) {
     }
 
     public record MergeRequest(Long into) {
@@ -102,10 +118,62 @@ public class CounterpartResource {
     public CaseDetail getCase(@PathParam("id") long id) {
         CaseView summary = repository.findCase(id);
         if (summary == null) {
-            throw new NotFoundException("No such case: " + id);
+            throw noSuchCase(id);
         }
         return new CaseDetail(summary, repository.documentsOf(id), repository.obligationsOfCase(id),
                 repository.notesOf(id), repository.contact(id, service.names()).orElse(null));
+    }
+
+    /** How every organisation behaved so far: who wrote when, and which dates were kept. */
+    @GET
+    @Path("/history")
+    public HistoryView history() {
+        return new HistoryView(repository.cases(), repository.letters(),
+                repository.history(List.of(ObligationStatus.CONFIRMED, ObligationStatus.DONE)));
+    }
+
+    /** Answers from the record of this case only; every point carries the passage that proves it. */
+    @POST
+    @Path("/cases/{id}/ask")
+    public AnswerView ask(@PathParam("id") long id, Question question) {
+        String text = required(question == null ? null : question.question(), "question");
+        if (text.length() > MAX_QUESTION_CHARS) {
+            throw new BadRequestException("the question is too long");
+        }
+        return withModel(() -> insights.ask(id, text)).orElseThrow(() -> noSuchCase(id));
+    }
+
+    /** Looks for questions the other side has not answered and for statements that do not fit together. */
+    @POST
+    @Path("/cases/{id}/check")
+    @Consumes(MediaType.WILDCARD)
+    public CaseCheckView check(@PathParam("id") long id) {
+        return withModel(() -> insights.check(id)).orElseThrow(() -> noSuchCase(id));
+    }
+
+    /** All originals of the case with an index, to hand over to somebody else. */
+    @GET
+    @Path("/cases/{id}/bundle.zip")
+    @Produces("application/zip")
+    public Response bundle(@PathParam("id") long id) {
+        CaseDetail c = getCase(id);
+        String me = service.status().me();
+        StreamingOutput zip = out -> CaseBundle.write(c, me, LocalDate.now(), out);
+        return Response.ok(zip).header("Content-Disposition", "attachment; filename=\"case-" + id + ".zip\"").build();
+    }
+
+    private static <T> T withModel(Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (RuntimeException e) {
+            LOG.warn("The AI model could not read the case", e);
+            throw new WebApplicationException(Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .entity("The AI model did not answer. Is it running?").type(MediaType.TEXT_PLAIN).build());
+        }
+    }
+
+    private static NotFoundException noSuchCase(long id) {
+        return new NotFoundException("No such case: " + id);
     }
 
     /** Moves everything into another case and removes this one. */

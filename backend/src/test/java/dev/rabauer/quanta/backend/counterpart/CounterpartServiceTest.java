@@ -61,6 +61,12 @@ class CounterpartServiceTest {
         assertEquals(Side.ME, CounterpartService.side(Actor.WRITER, true));
         assertEquals(Side.THEM, CounterpartService.side(Actor.WRITER, false));
         assertEquals(Side.THEM, CounterpartService.side(Actor.SOMEBODY_ELSE, true)); // "she will call me back"
+        assertEquals(Actor.WRITER, CounterpartService.actor(Actor.READER, "Sie erhalten 900 Euro bis zum 30.11.2026."));
+        assertEquals("die volle Kaution von 1.200 Euro", CounterpartService.received("Sie erhalten die volle Kaution von 1.200 Euro bis zum 15.10.2026 zurück."));
+        assertEquals("die Abrechnung", CounterpartService.received("Bis zum 3. Mai erhalten Sie die Abrechnung."));
+        assertEquals("Sie erhalten bis 3. Mai Post", CounterpartService.received("Sie erhalten bis 3. Mai Post"));
+        assertEquals(Actor.WRITER, CounterpartService.actor(Actor.READER, "You'll receive the refund by 3 May."));
+        assertEquals(Actor.READER, CounterpartService.actor(Actor.READER, "Bitte zahlen Sie die erhaltene Ware bis zum 3. Mai."));
     }
 
     @Test

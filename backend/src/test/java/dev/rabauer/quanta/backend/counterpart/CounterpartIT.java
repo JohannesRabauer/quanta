@@ -259,4 +259,54 @@ class CounterpartIT {
         assertFalse(given().get("/counterpart/calendar.ics").asString().contains("VEVENT"));
         given().get("/counterpart/overview").then().body("obligations", hasSize(0));
     }
+
+    @Test
+    void historyRemembersWhenADocumentTurnedUpAndCountsSentLetters() {
+        store("/a", NEW_CASE, pay(DUE));
+        long id = onlyCase().id();
+        repository.store(new Analysed("/a", "hash2", 2, LocalDate.of(2026, 7, 21), false, "Mahnung", List.of(), NEW_CASE, List.of()), NOW.plusSeconds(3600));
+        repository.addNote(id, NoteKind.LETTER, LocalDate.of(2026, 7, 30), "Brief", NOW);
+        repository.addNote(id, NoteKind.CALL, LocalDate.of(2026, 7, 31), "Anruf", NOW);
+
+        var letters = repository.letters();
+        assertEquals(2, letters.size());
+        assertEquals(NOW, letters.getFirst().seenAt());
+        assertTrue(letters.getLast().mine());
+        given().get("/counterpart/history").then().statusCode(200)
+                .body("events", hasSize(2)).body("cases", hasSize(1)).body("obligations", hasSize(0));
+    }
+
+    @Test
+    void bundleHoldsTheOriginalsAndAnIndex() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("quanta-bundle", ".txt");
+        try {
+            java.nio.file.Files.writeString(file, TEXT);
+            extract(file.toString());
+            store(file.toString(), NEW_CASE, pay(DUE));
+            store("/gone", new Target(onlyCase().id(), null, null));
+            repository.updateObligation(onlyObligation(file.toString()).id(), confirmed(Side.ME, "zahlen"));
+            byte[] zip = given().get("/counterpart/cases/" + onlyCase().id() + "/bundle.zip").then().statusCode(200)
+                    .contentType("application/zip").extract().asByteArray();
+            Map<String, String> entries = new java.util.HashMap<>();
+            try (var in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+                for (var e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                    entries.put(e.getName(), new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            assertEquals(2, entries.size());
+            String index = entries.remove("00 index.txt");
+            assertTrue(index.contains("SHA-256") && index.contains("no longer there") && index.contains("zahlen"), index);
+            assertEquals(TEXT, entries.values().iterator().next());
+        } finally {
+            java.nio.file.Files.delete(file);
+        }
+        given().get("/counterpart/cases/999999/bundle.zip").then().statusCode(404);
+    }
+
+    @Test
+    void askingNeedsAQuestionAndACase() {
+        given().contentType(ContentType.JSON).body("{\"question\":\" \"}").post("/counterpart/cases/1/ask").then().statusCode(400);
+        given().contentType(ContentType.JSON).body("{\"question\":\"Was ist offen?\"}").post("/counterpart/cases/999999/ask").then().statusCode(404);
+        given().post("/counterpart/cases/999999/check").then().statusCode(404);
+    }
 }

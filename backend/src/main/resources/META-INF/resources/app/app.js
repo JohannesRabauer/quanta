@@ -173,7 +173,7 @@ function readUrl() {
     caseId: id('case'),
     doc: p.get('doc') || '',
     duty: id('duty'),
-    act: ['review', 'letter', 'record'].includes(p.get('act')) ? p.get('act') : '',
+    act: ['review', 'letter', 'record', 'orgs', 'request'].includes(p.get('act')) ? p.get('act') : '',
     filters: {
       ext: (p.get('ext') || '').trim().replace(/^\./, '').toLowerCase(),
       from: date('from'),
