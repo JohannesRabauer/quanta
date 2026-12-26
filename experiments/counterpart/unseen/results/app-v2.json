@@ -1,0 +1,370 @@
+{
+  "model": "app-v2 (local model, whole pipeline)",
+  "cases": {
+    "15": {
+      "organisation": "Tidewell Maritime Museum",
+      "title": "Signage for Salt & Rope",
+      "references": [
+        "2026-14"
+      ],
+      "files": [
+        "mail25.eml",
+        "mail26.eml",
+        "mail27.eml",
+        "mail29.eml",
+        "mail30.txt"
+      ]
+    },
+    "16": {
+      "organisation": "STADTSAUBER HAMBURG-NORDWEST",
+      "title": "Abfuhrtage und Laubsäcke",
+      "references": [],
+      "files": [
+        "mail28.txt"
+      ]
+    },
+    "14": {
+      "organisation": "Fernhill Lighting",
+      "title": "Broken Lamp Shade",
+      "references": [],
+      "files": [
+        "mail22.eml",
+        "mail23.eml"
+      ]
+    },
+    "13": {
+      "organisation": "Fernhill Lighting",
+      "title": "Order Confirmation FL-20771",
+      "references": [
+        "FL-20771"
+      ],
+      "files": [
+        "mail21.eml"
+      ]
+    },
+    "12": {
+      "organisation": "Nordkabel Kundenservice",
+      "title": "Fehlende Rückgabe Leihgerät",
+      "references": [
+        "GC-90455"
+      ],
+      "files": [
+        "mail18.txt",
+        "mail19.eml",
+        "mail20.eml"
+      ]
+    },
+    "11": {
+      "organisation": "Harbourline Claims",
+      "title": "Stolen Bicycle Claim",
+      "references": [
+        "26/0516-883",
+        "CLM-26-11873",
+        "HL-HH-40921"
+      ],
+      "files": [
+        "mail12.eml",
+        "mail13.txt",
+        "mail14.eml",
+        "mail17.eml"
+      ]
+    },
+    "10": {
+      "organisation": "Kfz-Werkstatt Brammer",
+      "title": "Kombi HH-XR 2417 Kostenvoranschlag",
+      "references": [
+        "26-0418"
+      ],
+      "files": [
+        "mail07.eml",
+        "mail08.eml",
+        "mail10.eml",
+        "mail16.txt"
+      ]
+    },
+    "9": {
+      "organisation": "Finanzamt Hamburg-Elbvorstadt",
+      "title": "Einkommensteuererklärung 2024",
+      "references": [],
+      "files": [
+        "mail05.txt",
+        "mail06.eml",
+        "mail11.txt"
+      ]
+    },
+    "8": {
+      "organisation": "Nordkabel Kundenservice",
+      "title": "Internet Ausfall",
+      "references": [
+        "NK-T-558201"
+      ],
+      "files": [
+        "mail01.eml",
+        "mail02.eml",
+        "mail03.txt",
+        "mail04.eml"
+      ]
+    }
+  },
+  "placed": {
+    "mail09.eml": null,
+    "mail15.eml": null,
+    "mail24.eml": null,
+    "mail25.eml": "15",
+    "mail26.eml": "15",
+    "mail27.eml": "15",
+    "mail29.eml": "15",
+    "mail30.txt": "15",
+    "mail28.txt": "16",
+    "mail22.eml": "14",
+    "mail23.eml": "14",
+    "mail21.eml": "13",
+    "mail18.txt": "12",
+    "mail19.eml": "12",
+    "mail20.eml": "12",
+    "mail12.eml": "11",
+    "mail13.txt": "11",
+    "mail14.eml": "11",
+    "mail17.eml": "11",
+    "mail07.eml": "10",
+    "mail08.eml": "10",
+    "mail10.eml": "10",
+    "mail16.txt": "10",
+    "mail05.txt": "9",
+    "mail06.eml": "9",
+    "mail11.txt": "9",
+    "mail01.eml": "8",
+    "mail02.eml": "8",
+    "mail03.txt": "8",
+    "mail04.eml": "8"
+  },
+  "obligations": [
+    {
+      "file": "mail02.eml",
+      "who": "them",
+      "due": "2026-02-16",
+      "quote": "Unser Techniker kommt am Montag, 16.02.2026, zwischen 8 und 12 Uhr zu Ihnen",
+      "action": "Techniker kommt",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail01.eml",
+      "who": "them",
+      "due": "2026-02-17",
+      "quote": "Ich erwarte, dass die Störung bis zum 17.02.2026 behoben ist",
+      "action": "Störung behoben",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail03.txt",
+      "who": "them",
+      "due": "2026-02-20",
+      "quote": "Techniker kommt bis Freitag, ruft ne halbe Stunde vorher an",
+      "action": "Techniker kommt bis Freitag",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail05.txt",
+      "who": "me",
+      "due": "2026-03-27",
+      "quote": "Ich bitte Sie, die Unterlagen bis zum 27.03.2026 einzureichen",
+      "action": "Unterlagen einreichen",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail04.eml",
+      "who": "them",
+      "due": "2026-03-31",
+      "quote": "Der Betrag wird Ihnen bis Ende März auf Ihr Bankkonto überwiesen",
+      "action": "Betrag wird überwiesen",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail07.eml",
+      "who": "me",
+      "due": "2026-04-10",
+      "quote": "Sagen Sie uns bitte bis Freitag Bescheid, ob wir das machen sollen",
+      "action": "Sagen Sie uns bis Freitag Bescheid",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail08.eml",
+      "who": "them",
+      "due": "2026-04-17",
+      "quote": "Ich brauche den Wagen spätestens bis 17.04.2026 fertig zurück",
+      "action": "Wagen zurückgeben",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail10.eml",
+      "who": "me",
+      "due": "2026-05-04",
+      "quote": "Zahlbar binnen zwei Wochen ab Rechnungsdatum ohne Abzug",
+      "action": "Zahlbar innerhalb 2 Wochen",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail13.txt",
+      "who": "me",
+      "due": "2026-05-31",
+      "quote": "Please let us have these documents within 10 days of this letter",
+      "action": "send documents",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail11.txt",
+      "who": "me",
+      "due": "2026-06-17",
+      "quote": "Bitte zahlen Sie 386,00 EUR spätestens am 17.06.2026",
+      "action": "zahlen 386 EUR",
+      "calculated": false,
+      "amount": 386.0
+    },
+    {
+      "file": "mail14.eml",
+      "who": "them",
+      "due": "2026-06-19",
+      "quote": "Please let me know by 19 June 2026 whether you will cover the loss, and for how much",
+      "action": "let me know",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail16.txt",
+      "who": "them",
+      "due": "2026-06-24",
+      "quote": "ich soll das Auto am 24.06.2026 morgens hinbringen, ab 7:30",
+      "action": "Auto bringen",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail17.eml",
+      "who": "them",
+      "due": "2026-06-30",
+      "quote": "We will transfer EUR 1,420.00 by the end of June to the account from which you pay your premium",
+      "action": "transfer EUR 1,420.00",
+      "calculated": true,
+      "amount": 1420.0
+    },
+    {
+      "file": "mail18.txt",
+      "who": "me",
+      "due": "2026-07-20",
+      "quote": "Bitte senden Sie uns das Gerät samt Netzteil innerhalb von 14 Tagen ab Datum dieses Schreibens zurück",
+      "action": "send device and power supply",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail19.eml",
+      "who": "them",
+      "due": "2026-07-23",
+      "quote": "Bitte bestätigt mir bis zum 23.07.2026 schriftlich, dass das Gerät da ist und keine Forderung mehr besteht",
+      "action": "bestätigt mir schriftlich",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail21.eml",
+      "who": "them",
+      "due": "2026-08-14",
+      "quote": "We will deliver your parcel by 14 August 2026. You'll get a tracking link when it leaves our workshop",
+      "action": "await delivery",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail21.eml",
+      "who": "me",
+      "due": "2026-08-17",
+      "quote": "The withdrawal period expires 14 days after the day on which you receive the goods",
+      "action": "withdraw from contract",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail23.eml",
+      "who": "me",
+      "due": "2026-08-24",
+      "quote": "could you email me two photos, one of the crack and one of the box with the label, by next Monday",
+      "action": "email two photos",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail22.eml",
+      "who": "them",
+      "due": "2026-09-02",
+      "quote": "Please send me a new shade by 2 September 2026",
+      "action": "send new shade",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail25.eml",
+      "who": "me",
+      "due": "2026-09-21",
+      "quote": "Please send us your first draft by 21 September 2026",
+      "action": "send first draft",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail26.eml",
+      "who": "them",
+      "due": "2026-09-28",
+      "quote": "your collected comments within 7 days",
+      "action": "collect comments",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail27.eml",
+      "who": "them",
+      "due": "2026-10-26",
+      "quote": "Payable within 21 days of the invoice date, without deduction, to the account shown on the attached PDF",
+      "action": "Pay invoice",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail28.txt",
+      "who": "them",
+      "due": "2026-11-02",
+      "quote": "ab dem 02.11.2026 ändern sich in Ihrem Bezirk die Abfuhrtage",
+      "action": "Abfuhrtermine ändern sich",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "mail30.txt",
+      "who": "them",
+      "due": "2026-11-06",
+      "quote": "- she signed it off this morning, accounts will pay the full 2,856 by Friday",
+      "action": "accounts will pay the full 2,856",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "mail29.eml",
+      "who": "them",
+      "due": "2026-11-13",
+      "quote": "Please transfer the amount by 13 November 2026",
+      "action": "transfer the amount",
+      "calculated": false,
+      "amount": null
+    }
+  ],
+  "contradictions": [],
+  "rejected_quotes": []
+}

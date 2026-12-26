@@ -1,0 +1,354 @@
+{
+  "model": "app-v2 (local model, whole pipeline)",
+  "cases": {
+    "6": {
+      "organisation": "Accounts Marlow Finch Hotels",
+      "title": "Invoice LB-2026-019",
+      "references": [
+        "LB-2026-019"
+      ],
+      "files": [
+        "post24.eml",
+        "post25.eml",
+        "post27.eml"
+      ]
+    },
+    "5": {
+      "organisation": "Rheintal Krankenkasse",
+      "title": "Antrag Haushaltshilfe Knieop",
+      "references": [
+        "K417208833"
+      ],
+      "files": [
+        "post19.txt",
+        "post20.eml",
+        "post21.txt",
+        "post22.eml",
+        "post23.eml",
+        "post26.eml"
+      ]
+    },
+    "4": {
+      "organisation": "Penrose Glaze Works",
+      "title": "Faulty Glaze Batch SM-2511",
+      "references": [
+        "PG-55218",
+        "PG-55218/R",
+        "SM-2511"
+      ],
+      "files": [
+        "post13.eml",
+        "post14.eml",
+        "post16.txt",
+        "post18.eml"
+      ]
+    },
+    "1": {
+      "organisation": "Harbour Makers Fair",
+      "title": "Stand Reservation 2026",
+      "references": [
+        "HMF-26-0314",
+        "HMF-26-0314-B"
+      ],
+      "files": [
+        "post01.eml",
+        "post10.eml",
+        "post12.eml"
+      ]
+    },
+    "3": {
+      "organisation": "Hausverwaltung Kessler & Roth",
+      "title": "Heizung in Wohnung",
+      "references": [
+        "25-0877"
+      ],
+      "files": [
+        "post06.eml",
+        "post07.eml",
+        "post08.txt",
+        "post11.txt"
+      ]
+    },
+    "2": {
+      "organisation": "Zahnarztpraxis Dr. Imhof",
+      "title": "Röntgen doppelt berechnet",
+      "references": [
+        "2025-1184",
+        "2025-1184-K"
+      ],
+      "files": [
+        "post03.txt",
+        "post04.eml",
+        "post05.eml"
+      ]
+    }
+  },
+  "placed": {
+    "post02.txt": null,
+    "post09.eml": null,
+    "post15.eml": null,
+    "post17.txt": null,
+    "post28.eml": null,
+    "post24.eml": "6",
+    "post25.eml": "6",
+    "post27.eml": "6",
+    "post19.txt": "5",
+    "post20.eml": "5",
+    "post21.txt": "5",
+    "post22.eml": "5",
+    "post23.eml": "5",
+    "post26.eml": "5",
+    "post13.eml": "4",
+    "post14.eml": "4",
+    "post16.txt": "4",
+    "post18.eml": "4",
+    "post01.eml": "1",
+    "post10.eml": "1",
+    "post12.eml": "1",
+    "post06.eml": "3",
+    "post07.eml": "3",
+    "post08.txt": "3",
+    "post11.txt": "3",
+    "post03.txt": "2",
+    "post04.eml": "2",
+    "post05.eml": "2"
+  },
+  "obligations": [
+    {
+      "file": "post01.eml",
+      "who": "me",
+      "due": "2025-10-02",
+      "quote": "deposit of EUR 480.00, payable within 14 days of the date of this email",
+      "action": "pay deposit",
+      "calculated": true,
+      "amount": 480.0
+    },
+    {
+      "file": "post04.eml",
+      "who": "them",
+      "due": "2025-10-31",
+      "quote": "Schicken Sie mir bitte bis zum 31.10.2025 eine korrigierte Rechnung",
+      "action": "send corrected invoice",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post03.txt",
+      "who": "me",
+      "due": "2025-11-06",
+      "quote": "Der Rechnungsbetrag ist zahlbar innerhalb von 30 Tagen ab Rechnungsdatum ohne Abzug",
+      "action": "zahlbar innerhalb 30 Tagen",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post05.eml",
+      "who": "me",
+      "due": "2025-11-19",
+      "quote": "Um Ausgleich des neuen Betrags bis spätestens 19.11.2025 wird gebeten",
+      "action": "Zahlung des neuen Betrags",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post07.eml",
+      "who": "them",
+      "due": "2025-11-19",
+      "quote": "Die Überprüfung der beiden Heizkörper durch den Monteur erfolgt am 19.11.2025 zwischen 8 und 12 Uhr",
+      "action": "Monteur überprüft Heizkörper",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post06.eml",
+      "who": "them",
+      "due": "2025-11-20",
+      "quote": "den Mangel binnen 10 Tagen zu beseitigen",
+      "action": "beseitigen den Mangel",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post08.txt",
+      "who": "me",
+      "due": "2025-11-30",
+      "quote": "das neue Ventil wird bis Ende November eingebaut",
+      "action": "Ventil eingebaut",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post10.eml",
+      "who": "me",
+      "due": "2025-12-11",
+      "quote": "By exhibiting you accept our general terms, under which claims must be notified in writing within 7 days after the end of the event",
+      "action": "notify claims in writing",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post11.txt",
+      "who": "them",
+      "due": "2026-01-06",
+      "quote": "Unser Büro bleibt vom 24.12.2025 bis 06.01.2026 geschlossen",
+      "action": "Büro bleibt geschlossen",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post10.eml",
+      "who": "me",
+      "due": "2026-01-16",
+      "quote": "A floor plan of your stand, including shelves above 1.80 m, must be submitted by 16 January 2026",
+      "action": "submit floor plan",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post10.eml",
+      "who": "me",
+      "due": "2026-01-30",
+      "quote": "The balance of EUR 1,120.00 is due no later than 30 January 2026 (invoice HMF-26-0314-B attached)",
+      "action": "pay balance",
+      "calculated": false,
+      "amount": 1120.0
+    },
+    {
+      "file": "post12.eml",
+      "who": "them",
+      "due": "2026-01-30",
+      "quote": "by Friday whether that is possible, and what it would cost",
+      "action": "let me know",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post14.eml",
+      "who": "me",
+      "due": "2026-02-13",
+      "quote": "Would you mind sending us photos of the batch labels and of one fired test piece by 13 February? A phone snapshot will do, as long as the number is readable",
+      "action": "send photos",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post13.eml",
+      "who": "them",
+      "due": "2026-02-24",
+      "quote": "I expect you to replace the tubs within three weeks",
+      "action": "replace the tubs",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post16.txt",
+      "who": "me",
+      "due": "2026-03-04",
+      "quote": "Er schickt die 12 Ersatzeimer bis Mittwoch los",
+      "action": "send the 12 replacement barrels",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post18.eml",
+      "who": "me",
+      "due": "2026-04-30",
+      "quote": "Return the twelve tubs of batch SM-2511 to us by the end of April, please, well sealed and with the lids taped down",
+      "action": "Return tubs sealed",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post19.txt",
+      "who": "them",
+      "due": "2026-05-15",
+      "quote": "Der vollständige Bescheid (alle Seiten) ist uns bis zum 15.05.2026 vorzulegen",
+      "action": "Senden Sie den Bescheid",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post20.eml",
+      "who": "them",
+      "due": "2026-05-27",
+      "quote": "Bitte entscheiden Sie über meinen Antrag bis zum 27.05.2026",
+      "action": "entscheiden Sie über meinen Antrag",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post21.txt",
+      "who": "me",
+      "due": "2026-05-29",
+      "quote": "reichen Sie es bis zum 29.05.2026 bei uns ein",
+      "action": "reichen Sie es ein",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post22.eml",
+      "who": "me",
+      "due": "2026-06-25",
+      "quote": "Überweisen Sie die 187,44 EUR bitte binnen zwei Wochen unter Angabe Ihrer Versichertennummer K417208833",
+      "action": "überweisen 187,44 EUR",
+      "calculated": true,
+      "amount": 187.44
+    },
+    {
+      "file": "post24.eml",
+      "who": "them",
+      "due": "2026-07-03",
+      "quote": "I would be grateful if the amount could be settled by 3 July 2026",
+      "action": "settle the amount",
+      "calculated": false,
+      "amount": null
+    },
+    {
+      "file": "post25.eml",
+      "who": "me",
+      "due": "2026-07-09",
+      "quote": "the EUR 1,460.00 will be paid by Thursday",
+      "action": "Pay EUR 1,460.00",
+      "calculated": true,
+      "amount": 1460.0
+    },
+    {
+      "file": "post22.eml",
+      "who": "me",
+      "due": "2026-07-11",
+      "quote": "Rechtsbehelfsbelehrung: Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe schriftlich oder zur Niederschrift Widerspruch erhoben werden",
+      "action": "Widerspruch erhoben werden",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post27.eml",
+      "who": "them",
+      "due": "2026-07-31",
+      "quote": "I must receive the full EUR 1,500.00 within 10 days",
+      "action": "Receive full EUR 1,500.00",
+      "calculated": true,
+      "amount": 1500.0
+    },
+    {
+      "file": "post26.eml",
+      "who": "me",
+      "due": "2026-08-11",
+      "quote": "Die Einreichung der unterschriebenen Stundennachweise Ihrer Helferin hat innerhalb von vier Wochen zu erfolgen, gerechnet ab heute",
+      "action": "Einreichung der Stundennachweise",
+      "calculated": true,
+      "amount": null
+    },
+    {
+      "file": "post24.eml",
+      "who": "them",
+      "due": "2027-06-17",
+      "quote": "It fell due on 17 June",
+      "action": "settle the amount",
+      "calculated": false,
+      "amount": null
+    }
+  ],
+  "contradictions": [],
+  "rejected_quotes": []
+}

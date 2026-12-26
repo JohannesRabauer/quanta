@@ -8,6 +8,7 @@ import dev.rabauer.quanta.backend.counterpart.ObligationStatus;
 import dev.rabauer.quanta.backend.counterpart.Side;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -143,6 +144,96 @@ public class CounterpartObligationRecord extends UpdatableRecordImpl<Counterpart
         return (Instant) get(7);
     }
 
+    /**
+     * Setter for <code>public.counterpart_obligation.case_id</code>.
+     */
+    public CounterpartObligationRecord setCaseId(Long value) {
+        set(8, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.case_id</code>.
+     */
+    public Long getCaseId() {
+        return (Long) get(8);
+    }
+
+    /**
+     * Setter for <code>public.counterpart_obligation.amount</code>.
+     */
+    public CounterpartObligationRecord setAmount(BigDecimal value) {
+        set(9, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.amount</code>.
+     */
+    public BigDecimal getAmount() {
+        return (BigDecimal) get(9);
+    }
+
+    /**
+     * Setter for <code>public.counterpart_obligation.currency</code>.
+     */
+    public CounterpartObligationRecord setCurrency(String value) {
+        set(10, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.currency</code>.
+     */
+    public String getCurrency() {
+        return (String) get(10);
+    }
+
+    /**
+     * Setter for <code>public.counterpart_obligation.calculated</code>.
+     */
+    public CounterpartObligationRecord setCalculated(Boolean value) {
+        set(11, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.calculated</code>.
+     */
+    public Boolean getCalculated() {
+        return (Boolean) get(11);
+    }
+
+    /**
+     * Setter for <code>public.counterpart_obligation.done_on</code>.
+     */
+    public CounterpartObligationRecord setDoneOn(LocalDate value) {
+        set(12, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.done_on</code>.
+     */
+    public LocalDate getDoneOn() {
+        return (LocalDate) get(12);
+    }
+
+    /**
+     * Setter for <code>public.counterpart_obligation.first_due</code>.
+     */
+    public CounterpartObligationRecord setFirstDue(LocalDate value) {
+        set(13, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_obligation.first_due</code>.
+     */
+    public LocalDate getFirstDue() {
+        return (LocalDate) get(13);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -166,7 +257,7 @@ public class CounterpartObligationRecord extends UpdatableRecordImpl<Counterpart
     /**
      * Create a detached, initialised CounterpartObligationRecord
      */
-    public CounterpartObligationRecord(Long id, String sourcePath, Side side, String action, LocalDate due, String quote, ObligationStatus status, Instant createdAt) {
+    public CounterpartObligationRecord(Long id, String sourcePath, Side side, String action, LocalDate due, String quote, ObligationStatus status, Instant createdAt, Long caseId, BigDecimal amount, String currency, Boolean calculated, LocalDate doneOn, LocalDate firstDue) {
         super(CounterpartObligation.COUNTERPART_OBLIGATION);
 
         setId(id);
@@ -177,6 +268,12 @@ public class CounterpartObligationRecord extends UpdatableRecordImpl<Counterpart
         setQuote(quote);
         setStatus(status);
         setCreatedAt(createdAt);
+        setCaseId(caseId);
+        setAmount(amount);
+        setCurrency(currency);
+        setCalculated(calculated);
+        setDoneOn(doneOn);
+        setFirstDue(firstDue);
         resetTouchedOnNotNull();
     }
 }

@@ -5,3 +5,7 @@ resources/extracted/
 
 # Local settings (paths to personal documents/database)
 /.env
+
+# Local leftovers: database dumps (contain document text) and the old frontend build
+db/backup/
+/frontend/

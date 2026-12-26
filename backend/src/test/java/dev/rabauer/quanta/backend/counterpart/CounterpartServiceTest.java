@@ -26,7 +26,7 @@ class CounterpartServiceTest {
 
     private static final int V = CounterpartService.ANALYSIS_VERSION;
     private static final List<String> ME = List.of("Mara Vogt", "mara@vogt.example");
-    private static final List<Candidate> CASES = List.of(new Candidate(7, "Helix", "Rechnung", Set.of("2026-031"), "offen"));
+    private static final List<Candidate> CASES = List.of(new Candidate(7, "Helix", "Rechnung", Set.of("2026-031"), "offen", Set.of("logo entwurf")));
 
     private static final String FROM_THEM = "From: Helix <renner@helix.example>\nDate: 2026-09-24T09:00:00Z\n\n";
     private static final String FROM_ME = "From: Mara Vogt <mara@vogt.example>\nDate: 2026-09-24T09:00:00Z\n\n";
@@ -42,7 +42,7 @@ class CounterpartServiceTest {
 
     private static Analysed check(String text, Finding f) {
         return CounterpartService.check("/a", "hash", text, f == null ? null : f.sorting(),
-                f == null ? null : f.obligations(), CASES, ME);
+                f == null ? null : f.obligations(), CASES, ME, null);
     }
 
     private static Source source(String path, String hash, String head) {
@@ -156,5 +156,31 @@ class CounterpartServiceTest {
     void caseListShowsWhatTheModelNeeds() {
         assertEquals("C7: Helix | Rechnung | references: 2026-031 | last: offen", CounterpartService.describe(CASES));
         assertTrue(CounterpartService.describe(List.of()).contains("no cases"));
+    }
+
+    @Test
+    void aReplyJoinsTheOnlyCaseWithThisSubject() {
+        String head = "From: Helix <renner@helix.example>\nDate: 2026-09-24T09:00:00Z\nSubject: ";
+        assertEquals(java.util.Optional.of(7L), CounterpartService.proven(head + "AW: Re: Logo Entwurf\n\nHallo", CASES));
+        assertEquals(java.util.Optional.empty(), CounterpartService.proven(head + "Logo Entwurf\n\nHallo", CASES));
+        assertEquals(java.util.Optional.empty(), CounterpartService.proven(head + "Re: Anderes Thema\n\nHallo", CASES));
+    }
+
+    @Test
+    void periodsAreCalculatedAndAmountsAreTakenFromTheQuote() {
+        String text = "Bitte überweisen Sie 1.417,80 EUR innerhalb von 14 Tagen.";
+        var o = check(FROM_THEM + text, finding(Decision.NEW, "", Author.OTHER,
+                new FoundObligation(text, "zahlen", Actor.READER, ""))).obligations().getFirst();
+        assertEquals(LocalDate.of(2026, 10, 8), o.due());
+        assertEquals(true, o.calculated());
+        assertEquals(new Money(new java.math.BigDecimal("1417.80"), "EUR"), o.money());
+    }
+
+    @Test
+    void whoWroteItCanBeCorrectedByTheUser() {
+        var f = finding(Decision.NEW, "", Author.OTHER, new FoundObligation(ASK, "schicken", Actor.READER, "2026-09-28"));
+        var a = CounterpartService.check("/a", "hash", ASK, f.sorting(), f.obligations(), CASES, ME, true);
+        assertEquals(true, a.writtenByMe());
+        assertEquals(Side.THEM, a.obligations().getFirst().side());
     }
 }

@@ -1,0 +1,319 @@
+{
+  "documents": [
+    {
+      "file": "post01.eml",
+      "key": "C1",
+      "case": "trade_fair",
+      "date": "2025-09-18"
+    },
+    {
+      "file": "post02.txt",
+      "key": "N1",
+      "case": null,
+      "date": "2025-10-01"
+    },
+    {
+      "file": "post03.txt",
+      "key": "B1",
+      "case": "dentist_bill",
+      "date": "2025-10-07"
+    },
+    {
+      "file": "post04.eml",
+      "key": "B2",
+      "case": "dentist_bill",
+      "date": "2025-10-20"
+    },
+    {
+      "file": "post05.eml",
+      "key": "B3",
+      "case": "dentist_bill",
+      "date": "2025-10-29"
+    },
+    {
+      "file": "post06.eml",
+      "key": "A1",
+      "case": "heating",
+      "date": "2025-11-10"
+    },
+    {
+      "file": "post07.eml",
+      "key": "A2",
+      "case": "heating",
+      "date": "2025-11-13"
+    },
+    {
+      "file": "post08.txt",
+      "key": "A3",
+      "case": "heating",
+      "date": "2025-11-24"
+    },
+    {
+      "file": "post09.eml",
+      "key": "N2",
+      "case": null,
+      "date": "2025-11-26"
+    },
+    {
+      "file": "post10.eml",
+      "key": "C2",
+      "case": "trade_fair",
+      "date": "2025-12-04"
+    },
+    {
+      "file": "post11.txt",
+      "key": "A4",
+      "case": "heating",
+      "date": "2025-12-15"
+    },
+    {
+      "file": "post12.eml",
+      "key": "C3",
+      "case": "trade_fair",
+      "date": "2026-01-27"
+    },
+    {
+      "file": "post13.eml",
+      "key": "D1",
+      "case": "faulty_glaze",
+      "date": "2026-02-03"
+    },
+    {
+      "file": "post14.eml",
+      "key": "D2",
+      "case": "faulty_glaze",
+      "date": "2026-02-06"
+    },
+    {
+      "file": "post15.eml",
+      "key": "N3",
+      "case": null,
+      "date": "2026-02-19"
+    },
+    {
+      "file": "post16.txt",
+      "key": "D3",
+      "case": "faulty_glaze",
+      "date": "2026-03-02"
+    },
+    {
+      "file": "post17.txt",
+      "key": "N4",
+      "case": null,
+      "date": "2026-03-22"
+    },
+    {
+      "file": "post18.eml",
+      "key": "D4",
+      "case": "faulty_glaze",
+      "date": "2026-04-09"
+    },
+    {
+      "file": "post19.txt",
+      "key": "E1",
+      "case": "insurer_contribution",
+      "date": "2026-04-20"
+    },
+    {
+      "file": "post20.eml",
+      "key": "F1",
+      "case": "insurer_home_help",
+      "date": "2026-05-06"
+    },
+    {
+      "file": "post21.txt",
+      "key": "F2",
+      "case": "insurer_home_help",
+      "date": "2026-05-18"
+    },
+    {
+      "file": "post22.eml",
+      "key": "E2",
+      "case": "insurer_contribution",
+      "date": "2026-06-11"
+    },
+    {
+      "file": "post23.eml",
+      "key": "E3",
+      "case": "insurer_contribution",
+      "date": "2026-06-16"
+    },
+    {
+      "file": "post24.eml",
+      "key": "G1",
+      "case": "late_customer",
+      "date": "2026-06-22"
+    },
+    {
+      "file": "post25.eml",
+      "key": "G2",
+      "case": "late_customer",
+      "date": "2026-07-06"
+    },
+    {
+      "file": "post26.eml",
+      "key": "F3",
+      "case": "insurer_home_help",
+      "date": "2026-07-14"
+    },
+    {
+      "file": "post27.eml",
+      "key": "G3",
+      "case": "late_customer",
+      "date": "2026-07-21"
+    },
+    {
+      "file": "post28.eml",
+      "key": "N5",
+      "case": null,
+      "date": "2026-08-19"
+    }
+  ],
+  "obligations": [
+    {
+      "file": "post01.eml",
+      "who": "me",
+      "due": "2025-10-02",
+      "what": "pay the deposit of 480.00",
+      "relative": true
+    },
+    {
+      "file": "post03.txt",
+      "who": "me",
+      "due": "2025-11-06",
+      "what": "pay 386.50",
+      "relative": true
+    },
+    {
+      "file": "post04.eml",
+      "who": "them",
+      "due": "2025-10-31",
+      "what": "send a corrected invoice"
+    },
+    {
+      "file": "post05.eml",
+      "who": "me",
+      "due": "2025-11-19",
+      "what": "pay 348.85"
+    },
+    {
+      "file": "post06.eml",
+      "who": "them",
+      "due": "2025-11-20",
+      "what": "repair the heating",
+      "relative": true
+    },
+    {
+      "file": "post07.eml",
+      "who": "them",
+      "due": "2025-11-19",
+      "what": "technician checks the radiators"
+    },
+    {
+      "file": "post08.txt",
+      "who": "them",
+      "due": "2025-11-30",
+      "what": "install the new valve",
+      "relative": true
+    },
+    {
+      "file": "post10.eml",
+      "who": "me",
+      "due": "2026-01-16",
+      "what": "submit the stand floor plan"
+    },
+    {
+      "file": "post10.eml",
+      "who": "me",
+      "due": "2026-01-30",
+      "what": "pay the balance of 1120.00"
+    },
+    {
+      "file": "post12.eml",
+      "who": "them",
+      "due": "2026-01-30",
+      "what": "say whether a power socket is possible",
+      "relative": true
+    },
+    {
+      "file": "post13.eml",
+      "who": "them",
+      "due": "2026-02-24",
+      "what": "replace the faulty glaze",
+      "relative": true
+    },
+    {
+      "file": "post14.eml",
+      "who": "me",
+      "due": "2026-02-13",
+      "what": "send photos of the batch labels and a test piece"
+    },
+    {
+      "file": "post16.txt",
+      "who": "them",
+      "due": "2026-03-04",
+      "what": "dispatch the replacement glaze",
+      "relative": true
+    },
+    {
+      "file": "post18.eml",
+      "who": "me",
+      "due": "2026-04-30",
+      "what": "return the faulty tubs",
+      "relative": true
+    },
+    {
+      "file": "post19.txt",
+      "who": "me",
+      "due": "2026-05-15",
+      "what": "submit the 2024 income tax assessment"
+    },
+    {
+      "file": "post20.eml",
+      "who": "them",
+      "due": "2026-05-27",
+      "what": "decide on the home help application"
+    },
+    {
+      "file": "post21.txt",
+      "who": "me",
+      "due": "2026-05-29",
+      "what": "submit the medical certificate"
+    },
+    {
+      "file": "post22.eml",
+      "who": "me",
+      "due": "2026-06-25",
+      "what": "pay the arrears of 187.44",
+      "relative": true
+    },
+    {
+      "file": "post24.eml",
+      "who": "them",
+      "due": "2026-07-03",
+      "what": "pay invoice LB-2026-019 (1460.00)"
+    },
+    {
+      "file": "post25.eml",
+      "who": "them",
+      "due": "2026-07-09",
+      "what": "pay invoice LB-2026-019 (1460.00)",
+      "relative": true
+    },
+    {
+      "file": "post26.eml",
+      "who": "me",
+      "due": "2026-08-11",
+      "what": "submit the signed timesheets",
+      "relative": true
+    },
+    {
+      "file": "post27.eml",
+      "who": "them",
+      "due": "2026-07-31",
+      "what": "pay 1500.00",
+      "relative": true
+    }
+  ],
+  "contradictions": []
+}

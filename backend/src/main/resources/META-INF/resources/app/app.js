@@ -25,7 +25,7 @@ const NO_FILTERS = Object.freeze({ ext: '', from: '', to: '', ftag: '' });
 
 const state = {
   view: 'search', q: '', mode: 'all', tag: '', file: '',
-  caseId: null, doc: '', duty: null, // Counterpart: open case, open document, highlighted obligation
+  caseId: null, doc: '', duty: null, act: '', // Counterpart: open case, open document, highlighted obligation, activity
   filters: { ...NO_FILTERS }, filtersOpen: false,
   results: null, loading: false, error: null,
   chat: { messages: [], loading: false, error: null, draft: '' },
@@ -173,6 +173,7 @@ function readUrl() {
     caseId: id('case'),
     doc: p.get('doc') || '',
     duty: id('duty'),
+    act: ['review', 'letter', 'record'].includes(p.get('act')) ? p.get('act') : '',
     filters: {
       ext: (p.get('ext') || '').trim().replace(/^\./, '').toLowerCase(),
       from: date('from'),
@@ -213,6 +214,7 @@ function writeUrl(push) {
     if (state.caseId) p.set('case', state.caseId);
     if (state.doc) p.set('doc', state.doc);
     if (state.duty) p.set('duty', state.duty);
+    if (state.act) p.set('act', state.act);
   }
   const qs = p.toString();
   const url = qs ? `?${qs}` : location.pathname;
@@ -1244,7 +1246,7 @@ function applyTheme(theme) {
   btn.title = `Theme: ${theme} (click for ${next})`;
 }
 
-const counterpart = createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate, fileName, fileIcon, toast, state, navigate });
+const counterpart = createCounterpart({ $, h, icon, mount, api, enc, plural, fmtDate, fileName, fileIcon, toast, copy, state, navigate });
 
 // ------------------------------------------------------------------ wiring
 
@@ -1275,7 +1277,7 @@ function init() {
     tab.addEventListener('click', (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
-      navigate({ view: tab.dataset.view, caseId: null, doc: '', duty: null });
+      navigate({ view: tab.dataset.view, caseId: null, doc: '', duty: null, act: '' });
     });
   }
   document.querySelector('.brand').addEventListener('click', (e) => {
@@ -1318,6 +1320,7 @@ function init() {
   Object.assign(state, readUrl());
   render();
   pollStatus();
+  counterpart.badge();
   if (!state.q && !state.tag && state.view === 'search' && !state.file) $('q').focus();
 }
 

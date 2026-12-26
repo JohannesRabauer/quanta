@@ -9,9 +9,11 @@ import dev.rabauer.quanta.backend.counterpart.Side;
 import dev.rabauer.quanta.backend.jooq.Indexes;
 import dev.rabauer.quanta.backend.jooq.Keys;
 import dev.rabauer.quanta.backend.jooq.Public;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase.CounterpartCasePath;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument.CounterpartDocumentPath;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartObligationRecord;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -74,7 +76,7 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
     /**
      * The column <code>public.counterpart_obligation.source_path</code>.
      */
-    public final TableField<CounterpartObligationRecord, String> SOURCE_PATH = createField(DSL.name("source_path"), SQLDataType.VARCHAR(2048).nullable(false), this, "");
+    public final TableField<CounterpartObligationRecord, String> SOURCE_PATH = createField(DSL.name("source_path"), SQLDataType.VARCHAR(2048), this, "");
 
     /**
      * The column <code>public.counterpart_obligation.side</code>.
@@ -94,7 +96,7 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
     /**
      * The column <code>public.counterpart_obligation.quote</code>.
      */
-    public final TableField<CounterpartObligationRecord, String> QUOTE = createField(DSL.name("quote"), SQLDataType.CLOB.nullable(false), this, "");
+    public final TableField<CounterpartObligationRecord, String> QUOTE = createField(DSL.name("quote"), SQLDataType.CLOB, this, "");
 
     /**
      * The column <code>public.counterpart_obligation.status</code>.
@@ -105,6 +107,36 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
      * The column <code>public.counterpart_obligation.created_at</code>.
      */
     public final TableField<CounterpartObligationRecord, Instant> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.INSTANT.nullable(false), this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.case_id</code>.
+     */
+    public final TableField<CounterpartObligationRecord, Long> CASE_ID = createField(DSL.name("case_id"), SQLDataType.BIGINT, this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.amount</code>.
+     */
+    public final TableField<CounterpartObligationRecord, BigDecimal> AMOUNT = createField(DSL.name("amount"), SQLDataType.NUMERIC(14, 2), this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.currency</code>.
+     */
+    public final TableField<CounterpartObligationRecord, String> CURRENCY = createField(DSL.name("currency"), SQLDataType.VARCHAR(3), this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.calculated</code>.
+     */
+    public final TableField<CounterpartObligationRecord, Boolean> CALCULATED = createField(DSL.name("calculated"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.done_on</code>.
+     */
+    public final TableField<CounterpartObligationRecord, LocalDate> DONE_ON = createField(DSL.name("done_on"), SQLDataType.LOCALDATE, this, "");
+
+    /**
+     * The column <code>public.counterpart_obligation.first_due</code>.
+     */
+    public final TableField<CounterpartObligationRecord, LocalDate> FIRST_DUE = createField(DSL.name("first_due"), SQLDataType.LOCALDATE, this, "");
 
     private CounterpartObligation(Name alias, Table<CounterpartObligationRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -177,7 +209,7 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.COUNTERPART_OBLIGATION_DOCUMENT);
+        return Arrays.asList(Indexes.COUNTERPART_OBLIGATION_CASE, Indexes.COUNTERPART_OBLIGATION_DOCUMENT);
     }
 
     @Override
@@ -192,7 +224,20 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
 
     @Override
     public List<ForeignKey<CounterpartObligationRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_DOCUMENT_FKEY);
+        return Arrays.asList(Keys.COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_CASE_FKEY, Keys.COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_DOCUMENT_FKEY);
+    }
+
+    private transient CounterpartCasePath _counterpartCase;
+
+    /**
+     * Get the implicit join path to the <code>public.counterpart_case</code>
+     * table.
+     */
+    public CounterpartCasePath counterpartCase() {
+        if (_counterpartCase == null)
+            _counterpartCase = new CounterpartCasePath(this, Keys.COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_CASE_FKEY, null);
+
+        return _counterpartCase;
     }
 
     private transient CounterpartDocumentPath _counterpartDocument;
@@ -211,6 +256,7 @@ public class CounterpartObligation extends TableImpl<CounterpartObligationRecord
     @Override
     public List<Check<CounterpartObligationRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("counterpart_obligation_origin_check"), "(((source_path IS NULL) <> (case_id IS NULL)))", true),
             Internal.createCheck(this, DSL.name("counterpart_obligation_side_check"), "(((side)::text = ANY ((ARRAY['ME'::character varying, 'THEM'::character varying])::text[])))", true),
             Internal.createCheck(this, DSL.name("counterpart_obligation_status_check"), "(((status)::text = ANY ((ARRAY['SUGGESTED'::character varying, 'CONFIRMED'::character varying, 'DONE'::character varying, 'DISMISSED'::character varying])::text[])))", true)
         );

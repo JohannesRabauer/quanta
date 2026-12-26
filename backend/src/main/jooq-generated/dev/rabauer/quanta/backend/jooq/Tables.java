@@ -6,6 +6,7 @@ package dev.rabauer.quanta.backend.jooq;
 
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartNote;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 import dev.rabauer.quanta.backend.jooq.tables.Extraction;
 import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
@@ -26,6 +27,11 @@ public class Tables {
      * The table <code>public.counterpart_document</code>.
      */
     public static final CounterpartDocument COUNTERPART_DOCUMENT = CounterpartDocument.COUNTERPART_DOCUMENT;
+
+    /**
+     * The table <code>public.counterpart_note</code>.
+     */
+    public static final CounterpartNote COUNTERPART_NOTE = CounterpartNote.COUNTERPART_NOTE;
 
     /**
      * The table <code>public.counterpart_obligation</code>.

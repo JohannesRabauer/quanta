@@ -342,9 +342,11 @@ Ollama setup the question and the file summaries never leave the machine.
 
 ## 💼 Cases (Counterpart)
 
-The **Cases** tab sorts letters, e-mails and call notes into cases and collects who has to do what by when: overdue,
-waiting on them, they're waiting on you. Every entry links to the passage it comes from, and nothing counts as a
-deadline until you confirm it. Off by default; setup and limits are in [docs/counterpart.md](docs/counterpart.md).
+Every organisation has a file on you; the **Cases** tab is yours on them. It sorts letters, e-mails and call notes into
+cases and collects who has to do what by when, each entry with the passage that says so. Nothing counts as a deadline
+until you confirm it. From there you can write a reminder that quotes their own words, log calls, subscribe to the
+deadlines in your calendar, and print the whole record. Off by default; setup, method and limits are in
+[docs/counterpart.md](docs/counterpart.md).
 
 ## 🚨 Troubleshooting
 

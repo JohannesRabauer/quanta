@@ -1,7 +1,10 @@
 package dev.rabauer.quanta.backend.counterpart;
 
 import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Actor;
+import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Answer;
+import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Comparison;
 import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Decision;
+import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Judgement;
 import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Obligations;
 import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.FoundObligation;
 import dev.rabauer.quanta.backend.counterpart.CounterpartAnalyst.Sorting;
@@ -42,6 +45,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Third stage after extraction and indexing: sorts every extracted document into a case and collects dated
@@ -54,12 +58,14 @@ public class CounterpartService {
     private static final Logger LOG = Logger.getLogger(CounterpartService.class);
 
     /** Bump when prompt or checks change: every document is analysed again (the user's decisions are kept). */
-    static final int ANALYSIS_VERSION = 1;
+    static final int ANALYSIS_VERSION = 2;
 
     /** After this many failures in a row the model is probably down; the rest waits for the next run. */
     static final int MAX_FAILURES_IN_A_ROW = 3;
 
     private static final int MAX_REFERENCES = 5;
+
+    private static final int MAX_JUDGED_SENTENCES = 4;
 
     /** Observers without a priority (the indexing stage) run at 2500; Counterpart comes after them. */
     private static final int AFTER_INDEXING = 3000;
@@ -114,11 +120,13 @@ public class CounterpartService {
     }
 
     public StatusView status() {
-        return new StatusView(enabled, enabled && names().isEmpty() ? "quanta.counterpart.me" : null, running.get(),
+        return new StatusView(enabled, enabled && names().isEmpty() ? "quanta.counterpart.me" : null,
+                names().stream().findFirst().orElse(null), running.get(),
                 currentFile, done.get(), total.get(), startedAt, finishedAt, lastResult);
     }
 
-    private List<String> names() {
+    /** The user's own names and mail addresses. */
+    List<String> names() {
         return me.orElse(List.of()).stream().map(String::strip).filter(s -> !s.isEmpty()).toList();
     }
 
@@ -264,17 +272,64 @@ public class CounterpartService {
         List<Candidate> candidates = repository.candidates(maxCases);
         Sorting sorting = null;
         Obligations obligations = null;
+        String overlooked = "";
         if (!text.isEmpty()) {
             String name = names().getFirst();
             String input = text.length() > maxChars ? text.substring(0, maxChars) : text;
             sorting = analyst.sort(name, describe(candidates), input);
-            obligations = analyst.obligations(name, input);
+            String own = MailHeader.ownWords(text);
+            obligations = analyst.obligations(name, own.length() > maxChars ? own.substring(0, maxChars) : own);
+            overlooked = own;
             if (sorting == null || sorting.decision() == null || obligations == null) {
                 throw new IllegalStateException("the model returned an incomplete answer");
             }
         }
-        repository.store(check(source.path(), extraction.textSha256, text, sorting, obligations, candidates, names()),
-                Instant.now());
+        Analysed result = check(source.path(), extraction.textSha256, text, sorting, obligations, candidates, names(),
+                repository.authorSetByUser(source.path()).orElse(null));
+        result = withOverlooked(result, text, overlooked);
+        repository.store(secondLook(result, text, candidates), Instant.now());
+    }
+
+    /** Has the model judge the sentences with a deadline that it did not mention when reading the whole document. */
+    private Analysed withOverlooked(Analysed a, String text, String own) {
+        if (Target.NONE.equals(a.target())) {
+            return a; // adverts and newsletters are full of dates
+        }
+        List<NewObligation> all = new ArrayList<>(a.obligations());
+        int asked = 0;
+        for (DeadlineSentences.Found f : DeadlineSentences.in(own, a.date())) {
+            if (all.stream().anyMatch(o -> o.due().equals(f.due().date())) || asked == MAX_JUDGED_SENTENCES) {
+                continue;
+            }
+            asked++;
+            Judgement j = analyst.judge(own.length() > maxChars ? own.substring(0, maxChars) : own, f.sentence());
+            Optional<QuoteFinder.Span> span = QuoteFinder.find(text, f.sentence());
+            if (j == null || j.actor() == null || j.actor() == CounterpartAnalyst.Judge.NOBODY || span.isEmpty()) {
+                continue;
+            }
+            String quote = text.substring(span.get().start(), span.get().end());
+            String action = clean(j.action());
+            all.add(new NewObligation(side(Actor.valueOf(j.actor().name()), a.writtenByMe()), action == null ? quote : action,
+                    f.due().date(), quote, f.due().calculated(), Money.in(quote).orElse(null)));
+        }
+        return a.withObligations(all);
+    }
+
+    /**
+     * Small models like to put everything from one organisation into one case. A document that brings a file number the
+     * chosen case does not know is therefore compared with that case once more, unless a number or thread proves it.
+     */
+    private Analysed secondLook(Analysed a, String text, List<Candidate> candidates) {
+        if (a.target().caseId() == null || a.references().isEmpty() || proven(text, candidates).isPresent()) {
+            return a;
+        }
+        Candidate chosen = candidates.stream().filter(c -> c.id() == a.target().caseId()).findFirst().orElseThrow();
+        Comparison comparison = analyst.compare(describe(List.of(chosen)), text.length() > maxChars ? text.substring(0, maxChars) : text);
+        if (comparison == null || comparison.answer() != Answer.DIFFERENT) {
+            return a;
+        }
+        String topic = clean(comparison.documentTopic());
+        return a.withTarget(new Target(null, chosen.organisation(), topic != null ? topic : a.matter() != null ? a.matter() : "Untitled"));
     }
 
     static String describe(List<Candidate> candidates) {
@@ -294,13 +349,14 @@ public class CounterpartService {
      * e-mails that is read from the header instead of asking the model.
      */
     static Analysed check(String path, String textSha256, String text, Sorting sorting, Obligations found,
-                          List<Candidate> candidates, Collection<String> myNames) {
+                          List<Candidate> candidates, Collection<String> myNames, Boolean authorSetByUser) {
         Optional<MailHeader> header = MailHeader.parse(text);
         if (sorting == null || found == null) {
-            return new Analysed(path, textSha256, ANALYSIS_VERSION, header.map(MailHeader::date).orElse(null), false,
+            return new Analysed(path, textSha256, ANALYSIS_VERSION, header.map(MailHeader::date).orElse(null),
+                    Boolean.TRUE.equals(authorSetByUser),
                     null, List.of(), Target.NONE, List.of());
         }
-        boolean byMe = header.map(h -> h.isFromAny(myNames)).orElse(found.writtenBy() == CounterpartAnalyst.Author.ME);
+        boolean byMe = authorSetByUser != null ? authorSetByUser : header.map(h -> h.isFromAny(myNames)).orElse(found.writtenBy() == CounterpartAnalyst.Author.ME);
         LocalDate date = header.map(MailHeader::date)
                 .or(() -> DueDates.verify(sorting.documentDate(), text, null)).orElse(null);
 
@@ -310,19 +366,22 @@ public class CounterpartService {
                 continue;
             }
             Optional<QuoteFinder.Span> span = QuoteFinder.find(text, o.quote());
-            Optional<LocalDate> due = DueDates.verify(o.due(), o.quote(), date);
-            if (span.isEmpty() || due.isEmpty()
-                    || obligations.stream().anyMatch(other -> other.due().equals(due.get()))) {
+            // the date is read from the document's own words, not from the model's copy of them
+            Optional<DueDates.Due> due = span.flatMap(s -> DueDates.resolve(o.due(), text.substring(s.start(), s.end()), date));
+            if (due.isEmpty()
+                    || obligations.stream().anyMatch(other -> other.due().equals(due.get().date()))) {
                 LOG.debugf("Dropped an obligation without proof in %s", path);
                 continue;
             }
             String quote = text.substring(span.get().start(), span.get().end());
             String action = clean(o.action());
-            obligations.add(new NewObligation(side(o.actor(), byMe), action == null ? quote : action, due.get(), quote));
+            obligations.add(new NewObligation(side(o.actor(), byMe), action == null ? quote : action, due.get().date(), quote,
+                    due.get().calculated(), Money.in(quote).orElse(null)));
         }
-        List<String> references = nullToEmpty(sorting.references()).stream()
-                .flatMap(r -> FileNumbers.in(r).stream())
-                .filter(text::contains).distinct().limit(MAX_REFERENCES).toList();
+        List<String> references = Stream.concat(
+                        nullToEmpty(sorting.references()).stream().flatMap(r -> FileNumbers.in(r).stream()),
+                        FileNumbers.labelled(MailHeader.ownWords(text)).stream())
+                .filter(r -> FileNumbers.namesAMatter(text, r)).distinct().limit(MAX_REFERENCES).toList();
         return new Analysed(path, textSha256, ANALYSIS_VERSION, date, byMe, clean(sorting.matter()), references,
                 target(sorting, text, !obligations.isEmpty(), candidates), obligations);
     }
@@ -336,15 +395,29 @@ public class CounterpartService {
     }
 
     /**
-     * A file number is better evidence than a model's opinion: if the document contains a number that exactly one
-     * case is known by, it belongs there. Otherwise the model's decision counts, except that a document with a
-     * proven deadline always gets a case, even if the model takes it for general information.
+     * File numbers and mail threads are better evidence than a model's opinion: if the document contains a number that
+     * exactly one case is known by, or answers a mail with a subject only one case has, it belongs there.
      */
-    private static Target target(Sorting f, String text, boolean hasDeadline, List<Candidate> candidates) {
+    static Optional<Long> proven(String text, List<Candidate> candidates) {
         List<Candidate> byNumber = candidates.stream()
                 .filter(c -> c.references().stream().anyMatch(r -> containsWord(text, r))).toList();
         if (byNumber.size() == 1) {
-            return new Target(byNumber.getFirst().id(), null, null);
+            return Optional.of(byNumber.getFirst().id());
+        }
+        Optional<String> thread = MailHeader.parse(text).filter(MailHeader::isReply).map(MailHeader::thread);
+        List<Candidate> byThread = thread.map(t -> candidates.stream().filter(c -> c.threads().contains(t)).toList())
+                .orElse(List.of());
+        return byThread.size() == 1 ? Optional.of(byThread.getFirst().id()) : Optional.empty();
+    }
+
+    /**
+     * The proven case, else the model's decision, except that a document with a
+     * proven deadline always gets a case, even if the model takes it for general information.
+     */
+    private static Target target(Sorting f, String text, boolean hasDeadline, List<Candidate> candidates) {
+        Optional<Long> proven = proven(text, candidates);
+        if (proven.isPresent()) {
+            return new Target(proven.get(), null, null);
         }
         if (f.decision() == Decision.NONE && !hasDeadline) {
             return Target.NONE;

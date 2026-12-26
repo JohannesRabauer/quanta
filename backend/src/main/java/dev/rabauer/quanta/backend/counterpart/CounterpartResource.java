@@ -1,11 +1,13 @@
 package dev.rabauer.quanta.backend.counterpart;
 
+import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Edit;
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Target;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseDetail;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.Highlight;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.ObligationView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.Overview;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.SortedView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.SourceView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.StatusView;
 import dev.rabauer.quanta.backend.extraction.Extraction;
@@ -14,6 +16,7 @@ import dev.rabauer.quanta.backend.services.Chunker;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.POST;
@@ -25,6 +28,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -34,6 +38,8 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class CounterpartResource {
+
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999.99");
 
     @Inject
     CounterpartService service;
@@ -51,7 +57,18 @@ public class CounterpartResource {
     public record SortRequest(Long caseId, String organisation, String title) {
     }
 
-    public record ObligationUpdate(Side side, String action, LocalDate due, ObligationStatus status) {
+    /** {@code doneOn} is the user's today when it is marked as done; without it the server's date is taken. */
+    public record ObligationUpdate(Side side, String action, LocalDate due, ObligationStatus status, BigDecimal amount,
+                                   String currency, LocalDate doneOn, LocalDate firstDue) {
+    }
+
+    public record AuthorUpdate(Boolean writtenByMe) {
+    }
+
+    public record MergeRequest(Long into) {
+    }
+
+    public record NewNote(NoteKind kind, LocalDate date, String text) {
     }
 
     @GET
@@ -87,7 +104,72 @@ public class CounterpartResource {
         if (summary == null) {
             throw new NotFoundException("No such case: " + id);
         }
-        return new CaseDetail(summary, repository.documentsOf(id), repository.obligationsOfCase(id));
+        return new CaseDetail(summary, repository.documentsOf(id), repository.obligationsOfCase(id),
+                repository.notesOf(id), repository.contact(id, service.names()).orElse(null));
+    }
+
+    /** Moves everything into another case and removes this one. */
+    @POST
+    @Path("/cases/{id}/merge")
+    public void merge(@PathParam("id") long id, MergeRequest request) {
+        if (request == null || request.into() == null || request.into() == id) {
+            throw new BadRequestException("another case is required");
+        }
+        if (!repository.merge(id, request.into(), Instant.now())) {
+            throw new NotFoundException("No such case");
+        }
+    }
+
+    @POST
+    @Path("/cases/{id}/notes")
+    public void addNote(@PathParam("id") long id, NewNote note) {
+        if (note == null || note.kind() == null || note.date() == null) {
+            throw new BadRequestException("kind and date are required");
+        }
+        repository.addNote(id, note.kind(), note.date(), required(note.text(), "text"), Instant.now())
+                .orElseThrow(() -> new NotFoundException("No such case: " + id));
+    }
+
+    @DELETE
+    @Path("/notes/{id}")
+    public void deleteNote(@PathParam("id") long id) {
+        if (!repository.deleteNote(id)) {
+            throw new NotFoundException("No such note: " + id);
+        }
+    }
+
+    @POST
+    @Path("/cases/{id}/obligations")
+    public ObligationView addObligation(@PathParam("id") long id, ObligationUpdate obligation) {
+        return repository.addObligation(id, edit(obligation), Instant.now()).map(repository::findObligation)
+                .orElseThrow(() -> new NotFoundException("No such case: " + id));
+    }
+
+    @DELETE
+    @Path("/obligations/{id}")
+    public void deleteObligation(@PathParam("id") long id) {
+        if (!repository.deleteObligation(id)) {
+            throw new NotFoundException("No obligation added by hand: " + id);
+        }
+    }
+
+    @PUT
+    @Path("/documents/author")
+    public void setAuthor(@QueryParam("path") String path, AuthorUpdate update) {
+        if (update == null || update.writtenByMe() == null) {
+            throw new BadRequestException("writtenByMe is required");
+        }
+        if (!repository.setAuthor(required(path, "path"), update.writtenByMe())) {
+            throw new NotFoundException("No such document");
+        }
+    }
+
+    /** Confirmed deadlines for a calendar program, to download or subscribe to. */
+    @GET
+    @Path("/calendar.ics")
+    @Produces("text/calendar;charset=UTF-8")
+    public String calendar() {
+        return CounterpartCalendar.of(repository.obligations(List.of(ObligationStatus.CONFIRMED)), Instant.now());
     }
 
     @PUT
@@ -106,7 +188,7 @@ public class CounterpartResource {
 
     @PUT
     @Path("/documents/case")
-    public void sort(@QueryParam("path") String path, SortRequest request) {
+    public SortedView sort(@QueryParam("path") String path, SortRequest request) {
         required(path, "path");
         if (request == null) {
             throw new BadRequestException("a target is required");
@@ -120,15 +202,13 @@ public class CounterpartResource {
         if (!repository.sort(path, target, Instant.now())) {
             throw new NotFoundException("No such document or case");
         }
+        return new SortedView(repository.caseOf(path));
     }
 
     @PUT
     @Path("/obligations/{id}")
     public ObligationView updateObligation(@PathParam("id") long id, ObligationUpdate update) {
-        if (update == null || update.side() == null || update.due() == null || update.status() == null) {
-            throw new BadRequestException("side, due and status are required");
-        }
-        if (!repository.updateObligation(id, update.side(), required(update.action(), "action"), update.due(), update.status())) {
+        if (!repository.updateObligation(id, edit(update))) {
             throw new NotFoundException("No such obligation: " + id);
         }
         return repository.findObligation(id);
@@ -147,6 +227,18 @@ public class CounterpartResource {
                 .flatMap(o -> QuoteFinder.find(text, o.quote()).stream().map(s -> new Highlight(o.id(), s.start(), s.end())))
                 .toList();
         return new SourceView(path, text, highlights);
+    }
+
+    private static Edit edit(ObligationUpdate u) {
+        if (u == null || u.side() == null || u.due() == null || u.status() == null) {
+            throw new BadRequestException("side, due and status are required");
+        }
+        if (u.amount() != null && (u.amount().signum() < 0 || u.amount().compareTo(MAX_AMOUNT) > 0
+                || u.currency() == null || !u.currency().matches("[A-Z]{3}"))) {
+            throw new BadRequestException("an amount must be positive and needs a three-letter currency");
+        }
+        return new Edit(u.side(), required(u.action(), "action"), u.due(), u.status(), u.amount(),
+                u.amount() == null ? null : u.currency(), u.doneOn() == null ? LocalDate.now() : u.doneOn(), u.firstDue());
     }
 
     private static String required(String value, String name) {

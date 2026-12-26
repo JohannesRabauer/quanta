@@ -6,6 +6,7 @@ package dev.rabauer.quanta.backend.jooq;
 
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartCase;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartNote;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation;
 import dev.rabauer.quanta.backend.jooq.tables.Extraction;
 import dev.rabauer.quanta.backend.jooq.tables.FileMetadata;
@@ -43,6 +44,11 @@ public class Public extends SchemaImpl {
     public final CounterpartDocument COUNTERPART_DOCUMENT = CounterpartDocument.COUNTERPART_DOCUMENT;
 
     /**
+     * The table <code>public.counterpart_note</code>.
+     */
+    public final CounterpartNote COUNTERPART_NOTE = CounterpartNote.COUNTERPART_NOTE;
+
+    /**
      * The table <code>public.counterpart_obligation</code>.
      */
     public final CounterpartObligation COUNTERPART_OBLIGATION = CounterpartObligation.COUNTERPART_OBLIGATION;
@@ -75,6 +81,7 @@ public class Public extends SchemaImpl {
         return Arrays.asList(
             CounterpartCase.COUNTERPART_CASE,
             CounterpartDocument.COUNTERPART_DOCUMENT,
+            CounterpartNote.COUNTERPART_NOTE,
             CounterpartObligation.COUNTERPART_OBLIGATION,
             Extraction.EXTRACTION,
             FileMetadata.FILE_METADATA

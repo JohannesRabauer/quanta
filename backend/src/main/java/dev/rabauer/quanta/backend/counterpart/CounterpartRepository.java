@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.counterpart;
 
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.DocumentView;
+import dev.rabauer.quanta.backend.counterpart.CounterpartViews.NoteView;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.ObligationView;
 import dev.rabauer.quanta.backend.extraction.ExtractionStatus;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -10,9 +11,11 @@ import jakarta.transaction.Transactional;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record1;
 import org.jooq.Records;
 import org.jooq.impl.DSL;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,10 +23,13 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_CASE;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_DOCUMENT;
+import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_NOTE;
 import static dev.rabauer.quanta.backend.jooq.Tables.COUNTERPART_OBLIGATION;
 import static dev.rabauer.quanta.backend.jooq.Tables.EXTRACTION;
 
@@ -46,10 +52,11 @@ public class CounterpartRepository {
     }
 
     /** One line of the case list the model chooses from. */
-    public record Candidate(long id, String organisation, String title, Set<String> references, String lastMatter) {
+    public record Candidate(long id, String organisation, String title, Set<String> references, String lastMatter,
+                            Set<String> threads) {
     }
 
-    public record NewObligation(Side side, String action, LocalDate due, String quote) {
+    public record NewObligation(Side side, String action, LocalDate due, String quote, boolean calculated, Money money) {
     }
 
     /** Where a document goes: an existing case, a new one (organisation and title), or none (all null). */
@@ -60,6 +67,18 @@ public class CounterpartRepository {
     /** The checked result of one analysis. */
     public record Analysed(String path, String textSha256, int version, LocalDate date, boolean writtenByMe,
                            String matter, List<String> references, Target target, List<NewObligation> obligations) {
+        Analysed withTarget(Target other) {
+            return new Analysed(path, textSha256, version, date, writtenByMe, matter, references, other, obligations);
+        }
+
+        Analysed withObligations(List<NewObligation> others) {
+            return new Analysed(path, textSha256, version, date, writtenByMe, matter, references, target, others);
+        }
+    }
+
+    /** What the user can set on an obligation; amount and currency are both null or both set. */
+    public record Edit(Side side, String action, LocalDate due, ObligationStatus status, BigDecimal amount,
+                       String currency, LocalDate doneOn, LocalDate firstDue) {
     }
 
     // ------------------------------------------------------------ reading, for the background run
@@ -94,9 +113,33 @@ public class CounterpartRepository {
                         references.addAll(d.references());
                         last = d.matter() == null ? last : d.matter();
                     }
-                    result.add(new Candidate(c.getId(), c.getOrganisation(), c.getTitle(), references, last));
+                    Set<String> threads = heads(c.getId()).stream().map(MailHeader::parse).flatMap(Optional::stream)
+                            .map(MailHeader::thread).filter(Objects::nonNull).collect(Collectors.toSet());
+                    result.add(new Candidate(c.getId(), c.getOrganisation(), c.getTitle(), references, last, threads));
                 });
         return result.reversed();
+    }
+
+    /** The beginnings of a case's document texts, newest first. */
+    private List<String> heads(long caseId) {
+        return dsl.select(DSL.left(EXTRACTION.TEXT, HEAD_CHARS)).from(EXTRACTION)
+                .join(COUNTERPART_DOCUMENT).on(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(EXTRACTION.SOURCE_PATH))
+                .where(COUNTERPART_DOCUMENT.CASE_ID.eq(caseId)).and(EXTRACTION.TEXT.isNotNull())
+                .orderBy(COUNTERPART_DOCUMENT.DOCUMENT_DATE.desc().nullsLast())
+                .fetch(Record1::value1);
+    }
+
+    /** The address the other side last wrote from. */
+    public Optional<String> contact(long caseId, Collection<String> myNames) {
+        return heads(caseId).stream().map(MailHeader::parse).flatMap(Optional::stream)
+                .filter(m -> !m.isFromAny(myNames)).map(MailHeader::address).flatMap(Optional::stream).findFirst();
+    }
+
+    /** Who wrote the document, if the user has said so. */
+    public Optional<Boolean> authorSetByUser(String path) {
+        return dsl.select(COUNTERPART_DOCUMENT.WRITTEN_BY_ME).from(COUNTERPART_DOCUMENT)
+                .where(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(path)).and(COUNTERPART_DOCUMENT.AUTHOR_BY_USER.isTrue())
+                .fetchOptional(COUNTERPART_DOCUMENT.WRITTEN_BY_ME);
     }
 
     // ------------------------------------------------------------ writing, by the background run
@@ -141,6 +184,9 @@ public class CounterpartRepository {
                         .set(COUNTERPART_OBLIGATION.ACTION, o.action())
                         .set(COUNTERPART_OBLIGATION.DUE, o.due())
                         .set(COUNTERPART_OBLIGATION.QUOTE, o.quote())
+                        .set(COUNTERPART_OBLIGATION.CALCULATED, o.calculated())
+                        .set(COUNTERPART_OBLIGATION.AMOUNT, o.money() == null ? null : o.money().amount())
+                        .set(COUNTERPART_OBLIGATION.CURRENCY, o.money() == null ? null : o.money().currency())
                         .set(COUNTERPART_OBLIGATION.STATUS, ObligationStatus.SUGGESTED)
                         .set(COUNTERPART_OBLIGATION.CREATED_AT, now)
                         .execute();
@@ -163,6 +209,7 @@ public class CounterpartRepository {
         int removed = dsl.deleteFrom(COUNTERPART_DOCUMENT)
                 .where(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(path))
                 .and(COUNTERPART_DOCUMENT.SORTED_BY_USER.isFalse())
+                .and(COUNTERPART_DOCUMENT.AUTHOR_BY_USER.isFalse())
                 .andNotExists(dsl.selectOne().from(COUNTERPART_OBLIGATION)
                         .where(COUNTERPART_OBLIGATION.SOURCE_PATH.eq(path))
                         .and(COUNTERPART_OBLIGATION.STATUS.ne(ObligationStatus.SUGGESTED)))
@@ -194,6 +241,11 @@ public class CounterpartRepository {
         return true;
     }
 
+    public Long caseOf(String path) {
+        Known known = known(path);
+        return known == null ? null : known.caseId();
+    }
+
     @Transactional
     public boolean updateCase(long id, String organisation, String title, boolean closed, Instant now) {
         return dsl.update(COUNTERPART_CASE)
@@ -205,13 +257,110 @@ public class CounterpartRepository {
     }
 
     @Transactional
-    public boolean updateObligation(long id, Side side, String action, LocalDate due, ObligationStatus status) {
+    public boolean updateObligation(long id, Edit e) {
         return dsl.update(COUNTERPART_OBLIGATION)
-                .set(COUNTERPART_OBLIGATION.SIDE, side)
-                .set(COUNTERPART_OBLIGATION.ACTION, action)
-                .set(COUNTERPART_OBLIGATION.DUE, due)
-                .set(COUNTERPART_OBLIGATION.STATUS, status)
+                .set(COUNTERPART_OBLIGATION.SIDE, e.side())
+                .set(COUNTERPART_OBLIGATION.ACTION, e.action())
+                // a date the user changed is no longer the calculated one
+                .set(COUNTERPART_OBLIGATION.CALCULATED,
+                        DSL.field(COUNTERPART_OBLIGATION.CALCULATED.isTrue().and(COUNTERPART_OBLIGATION.DUE.eq(e.due()))))
+                .set(COUNTERPART_OBLIGATION.DUE, e.due())
+                .set(COUNTERPART_OBLIGATION.STATUS, e.status())
+                .set(COUNTERPART_OBLIGATION.AMOUNT, e.amount())
+                .set(COUNTERPART_OBLIGATION.CURRENCY, e.currency())
+                .set(COUNTERPART_OBLIGATION.FIRST_DUE, e.firstDue())
+                .set(COUNTERPART_OBLIGATION.DONE_ON, e.status() == ObligationStatus.DONE ? e.doneOn() : null)
                 .where(COUNTERPART_OBLIGATION.ID.eq(id)).execute() > 0;
+    }
+
+    /** Adds an obligation by hand; empty if the case does not exist. */
+    @Transactional
+    public Optional<Long> addObligation(long caseId, Edit e, Instant now) {
+        if (!caseExists(caseId)) {
+            return Optional.empty();
+        }
+        touch(caseId, now, false);
+        return dsl.insertInto(COUNTERPART_OBLIGATION)
+                .set(COUNTERPART_OBLIGATION.CASE_ID, caseId)
+                .set(COUNTERPART_OBLIGATION.SIDE, e.side())
+                .set(COUNTERPART_OBLIGATION.ACTION, e.action())
+                .set(COUNTERPART_OBLIGATION.DUE, e.due())
+                .set(COUNTERPART_OBLIGATION.STATUS, e.status())
+                .set(COUNTERPART_OBLIGATION.AMOUNT, e.amount())
+                .set(COUNTERPART_OBLIGATION.CURRENCY, e.currency())
+                .set(COUNTERPART_OBLIGATION.CREATED_AT, now)
+                .returningResult(COUNTERPART_OBLIGATION.ID).fetchOptional(COUNTERPART_OBLIGATION.ID);
+    }
+
+    /** Only what the user added by hand can be deleted; what a document says is dismissed instead. */
+    @Transactional
+    public boolean deleteObligation(long id) {
+        return dsl.deleteFrom(COUNTERPART_OBLIGATION).where(COUNTERPART_OBLIGATION.ID.eq(id))
+                .and(COUNTERPART_OBLIGATION.SOURCE_PATH.isNull()).execute() > 0;
+    }
+
+    /** Corrects who wrote a document. Suggestions nobody has decided on change sides with it. */
+    @Transactional
+    public boolean setAuthor(String path, boolean writtenByMe) {
+        Boolean before = dsl.select(COUNTERPART_DOCUMENT.WRITTEN_BY_ME).from(COUNTERPART_DOCUMENT)
+                .where(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(path)).fetchOne(COUNTERPART_DOCUMENT.WRITTEN_BY_ME);
+        if (before == null) {
+            return false;
+        }
+        dsl.update(COUNTERPART_DOCUMENT)
+                .set(COUNTERPART_DOCUMENT.WRITTEN_BY_ME, writtenByMe)
+                .set(COUNTERPART_DOCUMENT.AUTHOR_BY_USER, true)
+                .where(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(path)).execute();
+        if (before != writtenByMe) {
+            dsl.update(COUNTERPART_OBLIGATION)
+                    .set(COUNTERPART_OBLIGATION.SIDE, DSL.when(COUNTERPART_OBLIGATION.SIDE.eq(Side.ME), Side.THEM).otherwise(Side.ME))
+                    .where(COUNTERPART_OBLIGATION.SOURCE_PATH.eq(path))
+                    .and(COUNTERPART_OBLIGATION.STATUS.eq(ObligationStatus.SUGGESTED)).execute();
+        }
+        return true;
+    }
+
+    /** Moves everything of one case into another and removes the empty one. */
+    @Transactional
+    public boolean merge(long from, long into, Instant now) {
+        if (from == into || !caseExists(from) || !caseExists(into)) {
+            return false;
+        }
+        dsl.update(COUNTERPART_DOCUMENT).set(COUNTERPART_DOCUMENT.CASE_ID, into).set(COUNTERPART_DOCUMENT.SORTED_BY_USER, true)
+                .where(COUNTERPART_DOCUMENT.CASE_ID.eq(from)).execute();
+        dsl.update(COUNTERPART_OBLIGATION).set(COUNTERPART_OBLIGATION.CASE_ID, into)
+                .where(COUNTERPART_OBLIGATION.CASE_ID.eq(from)).execute();
+        dsl.update(COUNTERPART_NOTE).set(COUNTERPART_NOTE.CASE_ID, into).where(COUNTERPART_NOTE.CASE_ID.eq(from)).execute();
+        dsl.deleteFrom(COUNTERPART_CASE).where(COUNTERPART_CASE.ID.eq(from)).execute();
+        touch(into, now, false);
+        return true;
+    }
+
+    @Transactional
+    public Optional<Long> addNote(long caseId, NoteKind kind, LocalDate date, String text, Instant now) {
+        if (!caseExists(caseId)) {
+            return Optional.empty();
+        }
+        touch(caseId, now, false);
+        return dsl.insertInto(COUNTERPART_NOTE)
+                .set(COUNTERPART_NOTE.CASE_ID, caseId)
+                .set(COUNTERPART_NOTE.KIND, kind)
+                .set(COUNTERPART_NOTE.HAPPENED_ON, date)
+                .set(COUNTERPART_NOTE.BODY, text)
+                .set(COUNTERPART_NOTE.CREATED_AT, now)
+                .returningResult(COUNTERPART_NOTE.ID).fetchOptional(COUNTERPART_NOTE.ID);
+    }
+
+    @Transactional
+    public boolean deleteNote(long id) {
+        return dsl.deleteFrom(COUNTERPART_NOTE).where(COUNTERPART_NOTE.ID.eq(id)).execute() > 0;
+    }
+
+    public List<NoteView> notesOf(long caseId) {
+        return dsl.select(COUNTERPART_NOTE.ID, COUNTERPART_NOTE.KIND, COUNTERPART_NOTE.HAPPENED_ON, COUNTERPART_NOTE.BODY)
+                .from(COUNTERPART_NOTE).where(COUNTERPART_NOTE.CASE_ID.eq(caseId))
+                .orderBy(COUNTERPART_NOTE.HAPPENED_ON, COUNTERPART_NOTE.ID)
+                .fetch(Records.mapping(NoteView::new));
     }
 
     // ------------------------------------------------------------ reading, for the UI
@@ -257,13 +406,13 @@ public class CounterpartRepository {
                         r.value7(), r.value8() != null));
     }
 
-    /** All obligations with one of the statuses, earliest due date first. */
+    /** Obligations with one of the statuses, earliest due date first; closing a case settles whatever was open in it. */
     public List<ObligationView> obligations(Collection<ObligationStatus> statuses) {
-        return obligations(COUNTERPART_OBLIGATION.STATUS.in(statuses));
+        return obligations(COUNTERPART_OBLIGATION.STATUS.in(statuses).and(COUNTERPART_CASE.CLOSED.isDistinctFrom(true)));
     }
 
     public List<ObligationView> obligationsOfCase(long caseId) {
-        return obligations(COUNTERPART_DOCUMENT.CASE_ID.eq(caseId));
+        return obligations(COUNTERPART_CASE.ID.eq(caseId));
     }
 
     public List<ObligationView> obligationsOfDocument(String path) {
@@ -278,10 +427,13 @@ public class CounterpartRepository {
         return dsl.select(COUNTERPART_OBLIGATION.ID, COUNTERPART_OBLIGATION.SOURCE_PATH, COUNTERPART_CASE.ID,
                         COUNTERPART_CASE.ORGANISATION, COUNTERPART_CASE.TITLE, COUNTERPART_OBLIGATION.SIDE,
                         COUNTERPART_OBLIGATION.ACTION, COUNTERPART_OBLIGATION.DUE, COUNTERPART_OBLIGATION.QUOTE,
-                        COUNTERPART_OBLIGATION.STATUS)
+                        COUNTERPART_OBLIGATION.STATUS, COUNTERPART_OBLIGATION.AMOUNT, COUNTERPART_OBLIGATION.CURRENCY,
+                        COUNTERPART_OBLIGATION.CALCULATED, COUNTERPART_OBLIGATION.DONE_ON, COUNTERPART_OBLIGATION.FIRST_DUE,
+                        COUNTERPART_DOCUMENT.DOCUMENT_DATE)
                 .from(COUNTERPART_OBLIGATION)
-                .join(COUNTERPART_DOCUMENT).on(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(COUNTERPART_OBLIGATION.SOURCE_PATH))
-                .leftJoin(COUNTERPART_CASE).on(COUNTERPART_CASE.ID.eq(COUNTERPART_DOCUMENT.CASE_ID))
+                .leftJoin(COUNTERPART_DOCUMENT).on(COUNTERPART_DOCUMENT.SOURCE_PATH.eq(COUNTERPART_OBLIGATION.SOURCE_PATH))
+                .leftJoin(COUNTERPART_CASE).on(COUNTERPART_CASE.ID.eq(
+                        DSL.coalesce(COUNTERPART_OBLIGATION.CASE_ID, COUNTERPART_DOCUMENT.CASE_ID)))
                 .where(condition)
                 .orderBy(COUNTERPART_OBLIGATION.DUE, COUNTERPART_OBLIGATION.ID)
                 .fetch(Records.mapping(ObligationView::new));
@@ -327,11 +479,14 @@ public class CounterpartRepository {
         }
     }
 
+    /** A case without documents stays if the user has written something into it. */
     private void deleteIfEmpty(Long caseId) {
         if (caseId != null) {
             dsl.deleteFrom(COUNTERPART_CASE)
                     .where(COUNTERPART_CASE.ID.eq(caseId))
                     .andNotExists(dsl.selectOne().from(COUNTERPART_DOCUMENT).where(COUNTERPART_DOCUMENT.CASE_ID.eq(caseId)))
+                    .andNotExists(dsl.selectOne().from(COUNTERPART_NOTE).where(COUNTERPART_NOTE.CASE_ID.eq(caseId)))
+                    .andNotExists(dsl.selectOne().from(COUNTERPART_OBLIGATION).where(COUNTERPART_OBLIGATION.CASE_ID.eq(caseId)))
                     .execute();
         }
     }

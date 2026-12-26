@@ -284,6 +284,12 @@
                                         <includeTypes>.*</includeTypes>
                                     </forcedType>
                                     <forcedType>
+                                        <userType>dev.rabauer.quanta.backend.counterpart.NoteKind</userType>
+                                        <enumConverter>true</enumConverter>
+                                        <includeExpression>.*\.counterpart_note\.kind</includeExpression>
+                                        <includeTypes>.*</includeTypes>
+                                    </forcedType>
+                                    <forcedType>
                                         <name>INSTANT</name>
                                         <includeTypes>(?i:timestamp(\(\d+\))? with time zone|timestamptz)</includeTypes>
                                     </forcedType>

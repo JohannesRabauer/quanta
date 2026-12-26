@@ -171,6 +171,21 @@ public class CounterpartDocumentRecord extends UpdatableRecordImpl<CounterpartDo
         return (Instant) get(9);
     }
 
+    /**
+     * Setter for <code>public.counterpart_document.author_by_user</code>.
+     */
+    public CounterpartDocumentRecord setAuthorByUser(Boolean value) {
+        set(10, value);
+        return this;
+    }
+
+    /**
+     * Getter for <code>public.counterpart_document.author_by_user</code>.
+     */
+    public Boolean getAuthorByUser() {
+        return (Boolean) get(10);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -194,7 +209,7 @@ public class CounterpartDocumentRecord extends UpdatableRecordImpl<CounterpartDo
     /**
      * Create a detached, initialised CounterpartDocumentRecord
      */
-    public CounterpartDocumentRecord(String sourcePath, Long caseId, String textSha256, LocalDate documentDate, Boolean writtenByMe, String matter, String referenceNumbers, Boolean sortedByUser, Integer analysisVersion, Instant analysedAt) {
+    public CounterpartDocumentRecord(String sourcePath, Long caseId, String textSha256, LocalDate documentDate, Boolean writtenByMe, String matter, String referenceNumbers, Boolean sortedByUser, Integer analysisVersion, Instant analysedAt, Boolean authorByUser) {
         super(CounterpartDocument.COUNTERPART_DOCUMENT);
 
         setSourcePath(sourcePath);
@@ -207,6 +222,7 @@ public class CounterpartDocumentRecord extends UpdatableRecordImpl<CounterpartDo
         setSortedByUser(sortedByUser);
         setAnalysisVersion(analysisVersion);
         setAnalysedAt(analysedAt);
+        setAuthorByUser(authorByUser);
         resetTouchedOnNotNull();
     }
 }

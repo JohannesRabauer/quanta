@@ -7,6 +7,8 @@ package dev.rabauer.quanta.backend.jooq.tables;
 import dev.rabauer.quanta.backend.jooq.Keys;
 import dev.rabauer.quanta.backend.jooq.Public;
 import dev.rabauer.quanta.backend.jooq.tables.CounterpartDocument.CounterpartDocumentPath;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartNote.CounterpartNotePath;
+import dev.rabauer.quanta.backend.jooq.tables.CounterpartObligation.CounterpartObligationPath;
 import dev.rabauer.quanta.backend.jooq.tables.records.CounterpartCaseRecord;
 
 import java.time.Instant;
@@ -174,6 +176,32 @@ public class CounterpartCase extends TableImpl<CounterpartCaseRecord> {
             _counterpartDocument = new CounterpartDocumentPath(this, null, Keys.COUNTERPART_DOCUMENT__COUNTERPART_DOCUMENT_CASE_FKEY.getInverseKey());
 
         return _counterpartDocument;
+    }
+
+    private transient CounterpartNotePath _counterpartNote;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.counterpart_note</code> table
+     */
+    public CounterpartNotePath counterpartNote() {
+        if (_counterpartNote == null)
+            _counterpartNote = new CounterpartNotePath(this, null, Keys.COUNTERPART_NOTE__COUNTERPART_NOTE_CASE_FKEY.getInverseKey());
+
+        return _counterpartNote;
+    }
+
+    private transient CounterpartObligationPath _counterpartObligation;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.counterpart_obligation</code> table
+     */
+    public CounterpartObligationPath counterpartObligation() {
+        if (_counterpartObligation == null)
+            _counterpartObligation = new CounterpartObligationPath(this, null, Keys.COUNTERPART_OBLIGATION__COUNTERPART_OBLIGATION_CASE_FKEY.getInverseKey());
+
+        return _counterpartObligation;
     }
 
     @Override

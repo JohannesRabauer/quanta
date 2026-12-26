@@ -24,11 +24,60 @@ public final class DueDates {
     private static final Pattern MONTH_DAY = Pattern.compile(
             "(?<!\\p{L})" + MONTH + "\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+(\\d{4}))?");
 
-    /** A date as written; the year is often left out. */
-    private record Mention(Integer year, int month, int day) {
+    private static final Pattern MONTH_WORD = Pattern.compile("(jan|feb|mär|maer|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)"
+            + "(?:uar|uary|ruar|ruary|z|ch|il|i|e|y|ust|tember|ober|ember)?");
+
+    /** A due date; {@code calculated} if the quote names a period and the date was worked out from it. */
+    public record Due(LocalDate date, boolean calculated) {
     }
 
+    /** A date as written; the year is often left out. */
+    private record Mention(Integer year, int month, int day, int start) {
+    }
+
+    private static final int MAX_DAYS_WITHOUT_YEAR = 300;
+
+    /** What stands before a date that is a deadline. */
+    private static final Pattern UNTIL = Pattern.compile("(?<!\\p{L})(?:bis|spätestens|by|until|no later than|before|due|fällig)"
+            + "(?:\\s+(?:zum|spätestens|am|on|the|the end of|\\p{L}+(?:tag|day)|mittwoch|mo|di|mi|do|fr|sa|so)\\b[.,]?)*[\\s,]*$");
+
     private DueDates() {
+    }
+
+    /** The deadline a sentence states ("bis zum 15.09.", "within 14 days"), if it is not before the document's date. */
+    static Optional<Due> deadline(String sentence, LocalDate documentDate) {
+        if (documentDate == null) {
+            return Optional.empty();
+        }
+        String text = sentence.toLowerCase(java.util.Locale.ROOT);
+        for (Mention m : mentions(sentence)) {
+            if (!UNTIL.matcher(text.substring(0, m.start())).find()) {
+                continue;
+            }
+            try {
+                Optional<LocalDate> date = m.year() == null ? firstOnOrAfter(documentDate, m.month(), m.day())
+                        : Optional.of(LocalDate.of(m.year(), m.month(), m.day()));
+                // "it fell due on 17 June", written on 1 July, does not mean next year
+                boolean plausible = date.isPresent() && !date.get().isBefore(documentDate)
+                        && (m.year() != null || date.get().isBefore(documentDate.plusDays(MAX_DAYS_WITHOUT_YEAR)));
+                if (plausible) {
+                    return date.map(d -> new Due(d, false));
+                }
+            } catch (DateTimeException e) {
+                // no such day
+            }
+        }
+        return mentions(sentence).isEmpty() ? Periods.resolve(sentence, documentDate).map(d -> new Due(d, true)) : Optional.empty();
+    }
+
+    /** The written date if there is one that matches, otherwise the end of a period the quote names. */
+    public static Optional<Due> resolve(String reported, String quote, LocalDate documentDate) {
+        Optional<LocalDate> written = verify(reported, quote, documentDate);
+        if (written.isPresent()) {
+            return written.map(d -> new Due(d, false));
+        }
+        return mentions(quote).isEmpty()
+                ? Periods.resolve(quote, documentDate).map(d -> new Due(d, true)) : Optional.empty();
     }
 
     /**
@@ -80,20 +129,26 @@ public final class DueDates {
         }
         String text = quote.toLowerCase(java.util.Locale.ROOT);
         for (Matcher m = ISO.matcher(text); m.find(); ) {
-            found.add(new Mention(Integer.valueOf(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))));
+            found.add(new Mention(Integer.valueOf(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), m.start()));
         }
         for (Matcher m = NUMERIC.matcher(text); m.find(); ) {
             Integer year = m.group(3) == null ? null : Integer.valueOf(m.group(3));
             found.add(new Mention(year != null && year < 100 ? Integer.valueOf(2000 + year) : year,
-                    Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1))));
+                    Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)), m.start()));
         }
         for (Matcher m = DAY_MONTH.matcher(text); m.find(); ) {
-            found.add(new Mention(m.group(3) == null ? null : Integer.valueOf(m.group(3)), month(m.group(2)), Integer.parseInt(m.group(1))));
+            found.add(new Mention(m.group(3) == null ? null : Integer.valueOf(m.group(3)), month(m.group(2)), Integer.parseInt(m.group(1)), m.start()));
         }
         for (Matcher m = MONTH_DAY.matcher(text); m.find(); ) {
-            found.add(new Mention(m.group(3) == null ? null : Integer.valueOf(m.group(3)), month(m.group(1)), Integer.parseInt(m.group(2))));
+            found.add(new Mention(m.group(3) == null ? null : Integer.valueOf(m.group(3)), month(m.group(1)), Integer.parseInt(m.group(2)), m.start()));
         }
         return found;
+    }
+
+    /** 1 to 12, or 0 if the word is not a German or English month. */
+    static int monthNumber(String word) {
+        Matcher m = MONTH_WORD.matcher(word);
+        return m.matches() ? month(m.group(1)) : 0;
     }
 
     private static int month(String name) {

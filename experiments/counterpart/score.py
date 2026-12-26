@@ -1,4 +1,4 @@
-"""Compares results/*.json with the answer key: python score.py [-v]
+"""Compares results/*.json with the answer key: python score.py [-v] [unseen|holdout]
 
 Sorting: every real case is paired with the one predicted case that shares most documents with it (one to one).
 A document is right if it sits in the paired case, or in no case when it belongs to none. Everything else is a
@@ -33,10 +33,11 @@ def compare(found, wanted):
 
 def main():
     verbose = "-v" in sys.argv
-    gold = json.loads((HERE / "gold.json").read_text(encoding="utf-8"))
-    keys = {d["file"]: d["key"] for d in gold["documents"]}
+    base = next((HERE / name for name in ("unseen", "holdout") if name in sys.argv), HERE)
+    gold = json.loads((base / "gold.json").read_text(encoding="utf-8"))
+    keys = {d["file"]: d.get("key", d["file"]) for d in gold["documents"]}
     truth = {d["file"]: d["case"] for d in gold["documents"]}
-    for path in sorted((HERE / "results").glob("*.json")):
+    for path in sorted((base / "results").glob("*.json")):
         result = json.loads(path.read_text(encoding="utf-8"))
         placed = result["placed"]
         pairs = pair_cases(truth, placed)

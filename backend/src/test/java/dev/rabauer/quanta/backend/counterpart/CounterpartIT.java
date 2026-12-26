@@ -2,6 +2,7 @@ package dev.rabauer.quanta.backend.counterpart;
 
 import dev.rabauer.quanta.backend.PostgresTestResource;
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Analysed;
+import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Edit;
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.NewObligation;
 import dev.rabauer.quanta.backend.counterpart.CounterpartRepository.Target;
 import dev.rabauer.quanta.backend.counterpart.CounterpartViews.CaseView;
@@ -69,7 +70,11 @@ class CounterpartIT {
     }
 
     private static NewObligation pay(LocalDate due) {
-        return new NewObligation(Side.ME, "zahlen", due, "Bitte zahlen Sie bis zum 31.07.2026");
+        return new NewObligation(Side.ME, "zahlen", due, "Bitte zahlen Sie bis zum 31.07.2026", false, null);
+    }
+
+    private static Edit confirmed(Side side, String action) {
+        return new Edit(side, action, DUE, ObligationStatus.CONFIRMED, null, null, null, null);
     }
 
     private void extract(String path) {
@@ -110,7 +115,7 @@ class CounterpartIT {
     void analysingAgainReplacesSuggestionsButKeepsDecisionsAndTheCase() {
         store("/a", NEW_CASE, pay(DUE));
         ObligationView o = onlyObligation("/a");
-        repository.updateObligation(o.id(), Side.THEM, "geprüft", DUE, ObligationStatus.CONFIRMED);
+        repository.updateObligation(o.id(), confirmed(Side.THEM, "geprüft"));
         store("/a", new Target(null, "Anders", "Anders"), pay(DUE), pay(DUE.plusDays(1)));
         store("/a", Target.NONE, pay(DUE));
 
@@ -140,7 +145,7 @@ class CounterpartIT {
         assertTrue(repository.cases().isEmpty());
 
         store("/a", NEW_CASE, pay(DUE));
-        repository.updateObligation(onlyObligation("/a").id(), Side.ME, "zahlen", DUE, ObligationStatus.CONFIRMED);
+        repository.updateObligation(onlyObligation("/a").id(), confirmed(Side.ME, "zahlen"));
         assertFalse(repository.removeUntouched("/a"));
         repository.rename("/a", "/b");
         assertEquals(ObligationStatus.CONFIRMED, onlyObligation("/b").status());
@@ -180,7 +185,7 @@ class CounterpartIT {
                 .then().statusCode(400);
 
         given().contentType(ContentType.JSON).queryParam("path", "/a").body(Map.of("organisation", "Lindner", "title", "Neu"))
-                .put("/counterpart/documents/case").then().statusCode(204);
+                .put("/counterpart/documents/case").then().statusCode(200).body("caseId", equalTo((int) onlyCase().id()));
         assertEquals("Neu", onlyCase().title());
         given().contentType(ContentType.JSON).body(Map.of("organisation", "Lindner", "title", " ", "closed", true))
                 .put("/counterpart/cases/" + onlyCase().id()).then().statusCode(400);
@@ -193,5 +198,65 @@ class CounterpartIT {
         given().get("/counterpart/status").then().statusCode(200)
                 .body("enabled", equalTo(false)).body("missing", nullValue());
         given().post("/counterpart/run").then().statusCode(409);
+    }
+
+    @Test
+    void notesAndOwnObligationsKeepACaseAliveAndMoveWithAMerge() {
+        store("/a", NEW_CASE, pay(DUE));
+        long id = onlyCase().id();
+        given().contentType(ContentType.JSON).body(Map.of("kind", "CALL", "date", "2026-07-22", "text", "Frau Seidel ruft zurück"))
+                .post("/counterpart/cases/" + id + "/notes").then().statusCode(204);
+        given().contentType(ContentType.JSON).body(Map.of("side", "THEM", "action", "zurückrufen", "due", "2026-07-24",
+                        "status", "CONFIRMED", "amount", 12.5, "currency", "EUR"))
+                .post("/counterpart/cases/" + id + "/obligations").then().statusCode(200)
+                .body("path", nullValue()).body("caseId", equalTo((int) id)).body("organisation", equalTo("Lindner"));
+        given().contentType(ContentType.JSON).body(Map.of("kind", "NOTE", "date", "2026-07-22", "text", " "))
+                .post("/counterpart/cases/" + id + "/notes").then().statusCode(400);
+
+        store("/b", new Target(null, "Lindner", "Betriebskosten"));
+        repository.sort("/a", Target.NONE, NOW); // the case is empty now, but holds the user's own entries
+        long other = repository.cases().stream().map(CaseView::id).filter(c -> c != id).findFirst().orElseThrow();
+        given().contentType(ContentType.JSON).body(Map.of("into", other)).post("/counterpart/cases/" + id + "/merge")
+                .then().statusCode(204);
+        given().contentType(ContentType.JSON).body(Map.of("into", other)).post("/counterpart/cases/" + other + "/merge")
+                .then().statusCode(400);
+
+        assertEquals("Betriebskosten", onlyCase().title());
+        var detail = given().get("/counterpart/cases/" + other).then().statusCode(200)
+                .body("notes.text", contains("Frau Seidel ruft zurück")).body("obligations.action", contains("zurückrufen"))
+                .extract().jsonPath();
+        given().delete("/counterpart/notes/" + detail.getLong("notes[0].id")).then().statusCode(204);
+        given().delete("/counterpart/obligations/" + detail.getLong("obligations[0].id")).then().statusCode(204);
+        given().delete("/counterpart/obligations/" + onlyObligation("/a").id()).then().statusCode(404);
+    }
+
+    @Test
+    void correctingTheAuthorTurnsSuggestionsAroundAndSticks() {
+        store("/a", NEW_CASE, pay(DUE));
+        given().contentType(ContentType.JSON).queryParam("path", "/a").body(Map.of("writtenByMe", true))
+                .put("/counterpart/documents/author").then().statusCode(204);
+        assertEquals(Side.THEM, onlyObligation("/a").side());
+        assertEquals(true, repository.authorSetByUser("/a").orElseThrow());
+        repository.setAuthor("/a", true);
+        assertEquals(Side.THEM, onlyObligation("/a").side());
+    }
+
+    @Test
+    void doneDatesAreKeptAndClosedCasesLeaveListsAndCalendar() {
+        store("/a", NEW_CASE, pay(DUE));
+        long id = onlyObligation("/a").id();
+        Map<String, Object> update = new java.util.HashMap<>(Map.of("side", "ME", "action", "zahlen", "due", "2026-07-31",
+                "status", "DONE", "doneOn", "2026-08-02"));
+        given().contentType(ContentType.JSON).body(update).put("/counterpart/obligations/" + id).then().body("doneOn", equalTo("2026-08-02"));
+        update.putAll(Map.of("status", "CONFIRMED", "firstDue", "2026-07-20"));
+        given().contentType(ContentType.JSON).body(update).put("/counterpart/obligations/" + id).then()
+                .body("doneOn", nullValue()).body("firstDue", equalTo("2026-07-20"));
+        update.put("amount", 5);
+        given().contentType(ContentType.JSON).body(update).put("/counterpart/obligations/" + id).then().statusCode(400);
+
+        assertTrue(given().get("/counterpart/calendar.ics").then().statusCode(200).extract().asString().contains("20260731"));
+        repository.updateCase(onlyCase().id(), "Lindner", "Kaution", true, NOW);
+        assertFalse(given().get("/counterpart/calendar.ics").asString().contains("VEVENT"));
+        given().get("/counterpart/overview").then().body("obligations", hasSize(0));
     }
 }

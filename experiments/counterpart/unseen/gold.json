@@ -1,0 +1,336 @@
+{
+  "documents": [
+    {
+      "file": "mail01.eml",
+      "key": "O1",
+      "case": "internet_outage",
+      "date": "2026-02-10"
+    },
+    {
+      "file": "mail02.eml",
+      "key": "O2",
+      "case": "internet_outage",
+      "date": "2026-02-11"
+    },
+    {
+      "file": "mail03.txt",
+      "key": "O3",
+      "case": "internet_outage",
+      "date": "2026-02-16"
+    },
+    {
+      "file": "mail04.eml",
+      "key": "O4",
+      "case": "internet_outage",
+      "date": "2026-03-02"
+    },
+    {
+      "file": "mail05.txt",
+      "key": "T1",
+      "case": "tax_2024",
+      "date": "2026-03-04"
+    },
+    {
+      "file": "mail06.eml",
+      "key": "T2",
+      "case": "tax_2024",
+      "date": "2026-03-24"
+    },
+    {
+      "file": "mail07.eml",
+      "key": "C1",
+      "case": "car_repair",
+      "date": "2026-04-07"
+    },
+    {
+      "file": "mail08.eml",
+      "key": "C2",
+      "case": "car_repair",
+      "date": "2026-04-09"
+    },
+    {
+      "file": "mail09.eml",
+      "key": "N1",
+      "case": null,
+      "date": "2026-04-14"
+    },
+    {
+      "file": "mail10.eml",
+      "key": "C3",
+      "case": "car_repair",
+      "date": "2026-04-20"
+    },
+    {
+      "file": "mail11.txt",
+      "key": "T3",
+      "case": "tax_2024",
+      "date": "2026-05-13"
+    },
+    {
+      "file": "mail12.eml",
+      "key": "B1",
+      "case": "bike_theft",
+      "date": "2026-05-18"
+    },
+    {
+      "file": "mail13.txt",
+      "key": "B2",
+      "case": "bike_theft",
+      "date": "2026-05-21"
+    },
+    {
+      "file": "mail14.eml",
+      "key": "B3",
+      "case": "bike_theft",
+      "date": "2026-05-28"
+    },
+    {
+      "file": "mail15.eml",
+      "key": "N2",
+      "case": null,
+      "date": "2026-06-08"
+    },
+    {
+      "file": "mail16.txt",
+      "key": "C4",
+      "case": "car_repair",
+      "date": "2026-06-15"
+    },
+    {
+      "file": "mail17.eml",
+      "key": "B4",
+      "case": "bike_theft",
+      "date": "2026-06-22"
+    },
+    {
+      "file": "mail18.txt",
+      "key": "R1",
+      "case": "router_return",
+      "date": "2026-07-06"
+    },
+    {
+      "file": "mail19.eml",
+      "key": "R2",
+      "case": "router_return",
+      "date": "2026-07-09"
+    },
+    {
+      "file": "mail20.eml",
+      "key": "R3",
+      "case": "router_return",
+      "date": "2026-07-21"
+    },
+    {
+      "file": "mail21.eml",
+      "key": "L1",
+      "case": "lamp_order",
+      "date": "2026-08-03"
+    },
+    {
+      "file": "mail22.eml",
+      "key": "L2",
+      "case": "lamp_order",
+      "date": "2026-08-19"
+    },
+    {
+      "file": "mail23.eml",
+      "key": "L3",
+      "case": "lamp_order",
+      "date": "2026-08-20"
+    },
+    {
+      "file": "mail24.eml",
+      "key": "N3",
+      "case": null,
+      "date": "2026-09-03"
+    },
+    {
+      "file": "mail25.eml",
+      "key": "F1",
+      "case": "exhibition_signage",
+      "date": "2026-09-07"
+    },
+    {
+      "file": "mail26.eml",
+      "key": "F2",
+      "case": "exhibition_signage",
+      "date": "2026-09-21"
+    },
+    {
+      "file": "mail27.eml",
+      "key": "F3",
+      "case": "exhibition_signage",
+      "date": "2026-10-05"
+    },
+    {
+      "file": "mail28.txt",
+      "key": "N4",
+      "case": null,
+      "date": "2026-10-19"
+    },
+    {
+      "file": "mail29.eml",
+      "key": "F4",
+      "case": "exhibition_signage",
+      "date": "2026-11-02"
+    },
+    {
+      "file": "mail30.txt",
+      "key": "F5",
+      "case": "exhibition_signage",
+      "date": "2026-11-04"
+    }
+  ],
+  "obligations": [
+    {
+      "file": "mail01.eml",
+      "who": "them",
+      "due": "2026-02-17",
+      "what": "repair the internet connection"
+    },
+    {
+      "file": "mail02.eml",
+      "who": "them",
+      "due": "2026-02-16",
+      "what": "technician visit"
+    },
+    {
+      "file": "mail03.txt",
+      "who": "them",
+      "due": "2026-02-20",
+      "what": "technician visit",
+      "relative": true
+    },
+    {
+      "file": "mail04.eml",
+      "who": "them",
+      "due": "2026-03-31",
+      "what": "transfer the credit of 19.95",
+      "relative": true
+    },
+    {
+      "file": "mail05.txt",
+      "who": "me",
+      "due": "2026-03-27",
+      "what": "submit floor plan, service charge statement and computer invoice"
+    },
+    {
+      "file": "mail07.eml",
+      "who": "me",
+      "due": "2026-04-10",
+      "what": "tell the workshop whether to do the repair",
+      "relative": true
+    },
+    {
+      "file": "mail08.eml",
+      "who": "them",
+      "due": "2026-04-17",
+      "what": "finish the car repair"
+    },
+    {
+      "file": "mail10.eml",
+      "who": "me",
+      "due": "2026-05-04",
+      "what": "pay 1221.25",
+      "relative": true
+    },
+    {
+      "file": "mail11.txt",
+      "who": "me",
+      "due": "2026-06-17",
+      "what": "pay 386.00 income tax"
+    },
+    {
+      "file": "mail13.txt",
+      "who": "me",
+      "due": "2026-05-31",
+      "what": "send receipt, police report and signed claim form",
+      "relative": true
+    },
+    {
+      "file": "mail14.eml",
+      "who": "them",
+      "due": "2026-06-19",
+      "what": "decide on the claim"
+    },
+    {
+      "file": "mail16.txt",
+      "who": "me",
+      "due": "2026-06-24",
+      "what": "bring the car to the workshop"
+    },
+    {
+      "file": "mail17.eml",
+      "who": "them",
+      "due": "2026-06-30",
+      "what": "pay 1420.00",
+      "relative": true
+    },
+    {
+      "file": "mail18.txt",
+      "who": "me",
+      "due": "2026-07-20",
+      "what": "return the LTE router",
+      "relative": true
+    },
+    {
+      "file": "mail19.eml",
+      "who": "them",
+      "due": "2026-07-23",
+      "what": "confirm receipt of the router and that nothing is owed"
+    },
+    {
+      "file": "mail21.eml",
+      "who": "them",
+      "due": "2026-08-14",
+      "what": "deliver the lamp"
+    },
+    {
+      "file": "mail22.eml",
+      "who": "them",
+      "due": "2026-09-02",
+      "what": "send a replacement shade"
+    },
+    {
+      "file": "mail23.eml",
+      "who": "me",
+      "due": "2026-08-24",
+      "what": "send photos of the damage and the box",
+      "relative": true
+    },
+    {
+      "file": "mail25.eml",
+      "who": "me",
+      "due": "2026-09-21",
+      "what": "send the first draft"
+    },
+    {
+      "file": "mail26.eml",
+      "who": "them",
+      "due": "2026-09-28",
+      "what": "send comments on the draft",
+      "relative": true
+    },
+    {
+      "file": "mail27.eml",
+      "who": "them",
+      "due": "2026-10-26",
+      "what": "pay invoice 2026-14",
+      "relative": true
+    },
+    {
+      "file": "mail29.eml",
+      "who": "them",
+      "due": "2026-11-13",
+      "what": "pay invoice 2026-14"
+    },
+    {
+      "file": "mail30.txt",
+      "who": "them",
+      "due": "2026-11-06",
+      "what": "pay invoice 2026-14",
+      "relative": true
+    }
+  ],
+  "contradictions": []
+}

@@ -25,6 +25,25 @@ landlord matters as above. The gains come from two separate questions per docume
 of "me or them?", checking dates against the quote, and file numbers deciding the case.
 These are the documents the prompts were tuned on, so expect worse results on real mail.
 
+## Version 2 (`app-v2.json` in each `results` folder)
+
+Relative deadlines, a check of every sentence that names a deadline, and a second look before two matters are merged.
+Three sets, all invented; `unseen` and `holdout` were written by agents that did not see the prompts or the code.
+
+| Set | Documents sorted correctly | Obligations found | Wrong or extra |
+|---|---|---|---|
+| first 35 (prompts tuned on them) | 35/35 | 18/20 | 1 |
+| `unseen`, first run | 26/30 | 18/23 | 2 |
+| `unseen`, after improving the rules on it | 28/30 | 22/23 | 3 |
+| **`holdout`, one run, nothing tuned on it** | **25/28** | **18/22** | **8** |
+
+Expect the last row on real mail, or worse. In it all 22 deadlines were found, 4 of them for the wrong side (all in
+plain sentences like "is installed by the end of November"), and 4 dates were no obligation. The three misplaced
+documents are two matters with one insurer under one membership number. The holdout ran in the Docker image. Afterwards
+two rules were corrected because of it (closed "from ... to", "fell due on 17 June"); it was not measured again.
+
+    python score.py -v [unseen|holdout]
+
 ## Limits
 
 One run each; small, clean, invented data written by the same author as the prompts; printed letters only.

@@ -48,11 +48,11 @@ public final class QuoteFinder {
                 continue;
             }
             boolean space = Character.isWhitespace(c) || c == '\u00a0';
-            if (space && (chars.isEmpty() || chars.charAt(chars.length() - 1) == ' ')) {
-                continue;
+            if (space) {
+                continue; // models also break up numbers: "2 026"
             }
             positions[chars.length()] = i;
-            chars.append(space ? ' ' : Character.toLowerCase(c));
+            chars.append(Character.toLowerCase(c));
         }
         return new Folded(chars.toString(), positions);
     }
